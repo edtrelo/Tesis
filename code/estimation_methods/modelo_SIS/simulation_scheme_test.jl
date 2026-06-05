@@ -13,37 +13,32 @@ using DataFrames
 using Optim
 using Printf
 using Colors
+using Random
+using RCall
+
+Random.seed!(1234)
 
 script_dir = @__DIR__  
 include(joinpath(script_dir,  "../utils/SIS_model.jl"))
 
-data = CSV.read(
-    joinpath(script_dir, "../../data/datos_limpios/modelo_SIS/espanadata.csv"), DataFrame
-)
 
-I = data.prevalence
-N = mean(data.population)
-τ_t  = (7/(365.25*10))
-τ_i = (7/(365.25*10))
-μ = 1/(8.267-1.5)
-I = I / N
+# supone que la enfermedad se detiene 55 días despues de contrarse
+# es decir, tau = 55-7 = 48
+params = [2.55504e-6, 1e-6]
+μ = 6.84463e-5
+I0 = 1000
+N = 10_000
 
-times = collect(0.0:0.1:1.0)
+γ_ajusted(τ) = 1/(7+τ)
 
+sol = simulate_sis_sde(params[1], 1/55, μ, params[2], [I0], N, 365*10, 
+    saveat = 1.0, dt = 0.001, normalized = 0.0)
+
+# Mis observaciones en proporciones
+I = [x[1] for x in sol.u]
+times = sol.t
+I = I/N
 plot(times, I)
-
-#time_to_drop = findfirst(x -> x == 0.4, times)
-
-#I = deleteat!(I, time_to_drop)
-#times = deleteat!(times, time_to_drop)
-
-#plot(times, I)
-
-function logsumexp(x)
-    isempty(x) && return -Inf
-    max_x = maximum(x)
-    return max_x + log(sum(exp.(x .- max_x)))
-end
 
 # Simulation-Scheme Estimation
 function neg_log_lik_SSE(obs, obs_times)
@@ -51,9 +46,7 @@ function neg_log_lik_SSE(obs, obs_times)
     T, d = size(obs)
 
     function neg_log_lik(θ::Vector)
-        β, σ, τ = θ
-        τ_i = (τ/(365.25*10))
-        γ = 1/(τ_t + τ_i)
+        β, σ = θ
         p = [β, γ, μ, σ, N, 1.0] 
 
         l = 0.0
@@ -94,9 +87,7 @@ function neg_log_lik_SMLE(obs, obs_times, M, S, noise_paths)
     scaled_noise = noise_paths
 
     function neg_log_lik(θ::Vector)
-        β, σ, τ = θ
-        τ_i = (τ/(365.25*10))
-        γ = 1/(τ_t + τ_i)
+        β, σ = θ
         p = [β, γ, μ, σ, N, 1.0] 
 
         ℓ = 0.0
@@ -186,7 +177,7 @@ function get_jacobian_penalty(z::AbstractVector{T}, lower_bounds::Vector{Float64
     return jacobian_penalty
 
 end
-          
+    
 sigmoid(z) = 1.0 / (1.0 + exp(-z))
 
 calculate_aic(nll::Float64, k::Int) = 2.0 * k + 2.0 * nll
@@ -196,13 +187,26 @@ function logit(θ::Float64, a::Float64, b::Float64)::Float64
     return log(p)
 end
 
+# obtención de valores iniciales
+ruta_r = joinpath(@__DIR__, "../data_processing/modelo_SIS/initial_params_test.r")
+R"source($ruta_r)"
+μ = 1/(40*365.25)
+γ = 1/(55)
+times = times
 
-θ0 = [6.599e-06, 5.228117e-08, 7]
+# rcall( :NombreFuncionEnR, argumento1, argumento2 ... )
+resultado_r = rcall(:estimate_init_params, I, times, N, μ, γ)
 
-upper_limits = [1.0, 1.0, 28]
-lower_limits = [0.0, 0.0, 1] 
+# 4. --- CONVERTIR RESULTADO A JULIA ---
+# 'rcopy' convierte el objeto R en un Vector nativo de Julia
+θ0 = rcopy(resultado_r)
+
+θ0 = [β0]
+
+upper_limits = [1.0, 1.0]
+lower_limits = [0.0, 0.0] 
 K = length(θ0)
-optim_options = Optim.Options(g_tol = 1e-6, show_trace = false);
+optim_options = Optim.Options(iterations = 50000, show_trace = false);
 z0 = [logit(θ0[k], lower_limits[k], upper_limits[k]) for k in 1:K]
 
 # estimación por SSE
@@ -211,101 +215,113 @@ sse_cost_func = z::Vector -> neg_log_lik_SSE_func(lower_limits .+ (upper_limits 
     z, lower_limits, upper_limits
 )
 
-result_sse = optimize(sse_cost_func, z0, NelderMead(), optim_options, autodiff = :forward)
+result_sse = optimize(sse_cost_func, z0)
 z_sse = Optim.minimizer(result_sse)
 nll_sse = Optim.minimum(result_sse) + get_jacobian_penalty(z_sse, lower_limits, upper_limits)
 θ_sse = lower_limits .+ (upper_limits .- lower_limits) .* (1.0 ./ (1.0 .+ exp.(-z_sse)))
 
+
 aic_sse = calculate_aic(nll_sse, K)
 
-# calcula la nueva tasa de recuperación 
-γ_ajusted(τ_days) =  1/(τ_t + (τ_days/(365.25*10)))
+sim = simulate_sis_sde(θ_sse[1], γ, μ, θ_sse[2], 
+    [I[1]], N, 365*10, saveat = 365, dt = 0.001, normalized = 0.0)
+plot(times, [x[1] for x in sim.u])
+plot!(times, I*N)
 
-sim = simulate_sis_sde(θ_sse[1], γ_ajusted(θ_sse[3]), μ, θ_sse[2], [I[1]*N], N, 1.0, saveat = 0.1, dt = 0.001, normalized = 0.0)
-plot(sim)
-plot!(times, I.*N)
 
 # estimación por SMLE
-M = [5, 10]
-S = [500, 2500, 5000]
+M = [10, 50, 100, 250, 500] # tamaño de paso
 J = 50  # Número de ejecuciones para análisis estadístico
 
 M_max = maximum(M)
-S_max = maximum(S)
 
-const NOISE_PATHS_GLOBAL = randn(M_max - 1, S_max) 
-
-noise_subset = view(NOISE_PATHS_GLOBAL, 1:(M_max - 1), 1:S_max) 
-
-total_m_s_combinations = length(M) * length(S) 
-total_smle_tasks = J *total_m_s_combinations
-all_smle_results = Vector{Dict{String, Any}}(undef, total_smle_tasks)
+all_smle_results = Vector{Dict{String, Any}}(undef, J * length(M) * 2)
+idx = Threads.Atomic{Int}(0)
 
 reshaped_I = reshape(I .+ 0.0, (length(I), 1))
 reshaped_t = reshape(times, (length(times), 1))
 
-@time Threads.@threads for l in 1:total_smle_tasks
+function logsumexp(x)
+    isempty(x) && return -Inf
+    max_x = maximum(x)
+    return max_x + log(sum(exp.(x .- max_x)))
+end
 
-    j = ceil(Int, l / total_m_s_combinations) 
-    idx = l - (j - 1) * total_m_s_combinations
-    m_idx = ceil(Int, idx / length(S))
-    s_idx = idx - (m_idx - 1) * length(S)
+Ss(x) = floor(5*x)
 
-    m = M[m_idx]
-    s = S[s_idx]
+S_dict = Dict{Int, Int}()
+for m in M
+    S_dict[m] = Ss(m)
+end
 
-    noise_subset = view(NOISE_PATHS_GLOBAL, 1:(m - 1), 1:s) 
+@show S_dict
 
-    neg_log_lik_SMLE_func = neg_log_lik_SMLE(reshaped_I, reshaped_t, m, s, noise_subset)
-    smle_cost_func = z::Vector -> neg_log_lik_SMLE_func(lower_limits .+ (upper_limits .- lower_limits) .* sigmoid.(z)) - 
-        get_jacobian_penalty(z, lower_limits, upper_limits)
+plot([sqrt(S_dict[m])/m for m in M])
 
-    result_smle = optimize(smle_cost_func, z0, NelderMead(), optim_options, autodiff = :forward)
-    z_smle = Optim.minimizer(result_smle)
-    nll_smle = Optim.minimum(result_smle) + get_jacobian_penalty(z_smle, lower_limits, upper_limits)
-    θ_smle = lower_limits .+ (upper_limits .- lower_limits) .* (1.0 ./ (1.0 .+ exp.(-z_smle)))
 
-    if nll_smle == Inf
-        println("Falló el LBFGS")
-        break
+@time Threads.@threads for j in 1:J
+
+    for m in M
+
+        s = S_dict[m]
+
+        noise_subset = randn(m - 1, s)
+
+        neg_log_lik_SMLE_func =
+            neg_log_lik_SMLE(reshaped_I, reshaped_t, m, s, noise_subset)
+
+        smle_cost_func = z ->
+            neg_log_lik_SMLE_func(
+                lower_limits .+ (upper_limits .- lower_limits) .* sigmoid.(z)
+            ) - get_jacobian_penalty(z, lower_limits, upper_limits)
+
+        result_smle = optimize(smle_cost_func, z0)
+        z_smle = Optim.minimizer(result_smle)
+
+        nll_smle = Optim.minimum(result_smle) +
+                   get_jacobian_penalty(z_smle, lower_limits, upper_limits)
+
+        θ_smle = lower_limits .+
+                 (upper_limits .- lower_limits) .* sigmoid.(z_smle)
+
+        k = Base.Threads.atomic_add!(idx, 1) + 1
+        all_smle_results[k] = Dict(
+            "j" => j,
+            "M" => m,
+            "S" => s,
+            "β" => θ_smle[1],
+            "σ" => θ_smle[2],
+            "NLL" => nll_smle,
+            "AIC" => calculate_aic(nll_smle, K)
+        )
     end
+end
 
-    all_smle_results[l] = Dict(
-        "j" => j,
-        "M" => m,
-        "S" => s,
-        "β" => θ_smle[1],
-        "σ" => θ_smle[2],
-        "τ_days" => θ_smle[3],
-        "NLL" => nll_smle,
-        "AIC" => calculate_aic(nll_smle, K)
-    )
-end 
-# 
 
 all_smle_results
+#clean_results = all_smle_results[isassigned.(Ref(all_smle_results), eachindex(all_smle_results))]
+
 smle_df = DataFrame(all_smle_results)
 
-CSV.write(joinpath(script_dir, "../../data/resultados/modelo_SIS/all_smle_results.csv"), smle_df)
+CSV.write(joinpath(script_dir, "../../data/resultados/modelo_SIS/test_results_smle.csv"), smle_df)
 
-smle_df = CSV.read(joinpath(script_dir, "../../data/resultados/modelo_SIS/all_smle_results.csv"), DataFrame)
+smle_df = CSV.read(joinpath(script_dir, "../../data/resultados/modelo_SIS/test_results_smle.csv"), DataFrame)
+
+
 
 smle_summary = combine(
     groupby(smle_df, [:S, :M]),
     # Medias de los estimadores y métricas
     :β => mean => :beta,
     :σ => mean => :sigma,
-    :τ_days => mean => :tau,
     :NLL => mean => :NLL,
     :AIC => mean => :AIC,
     # Desviación estándar (Std)
     :β => std => :Std_beta,
     :σ => std => :Std_sigma,
-    :τ_days => std => :Std_tau,
     # NUEVO: Cálculo de la longitud del Intervalo de Confianza (95%)
     :β => (x -> quantile(x, 0.975) - quantile(x, 0.025)) => :CI_Length_beta,
     :σ => (x -> quantile(x, 0.975) - quantile(x, 0.025)) => :CI_Length_sigma,
-    :τ_days => (x -> quantile(x, 0.975) - quantile(x, 0.025)) => :CI_Length_tau,
     # Conteo (debe ser igual a J)
     nrow => :Count
 )
@@ -315,7 +331,7 @@ smle_summary = combine(
 smle_summary[!, :method] = [@sprintf("SMLE(%d, %d)", row.S, row.M) for row in eachrow(smle_summary)]
 
 # Reordenar las columnas para el formato de salida deseado (con las medias primero)
-smle_summary = smle_summary[!, [:method, :beta, :sigma, :tau, :AIC, :NLL]]
+smle_summary = smle_summary[!, [:method, :beta, :sigma, :AIC, :NLL]]
 
 
 z_sse = Optim.minimizer(result_sse)
@@ -329,7 +345,6 @@ sse_summary = DataFrame(
     method = "SSE",
     beta = θ_sse[1],
     sigma = θ_sse[2],
-    tau = θ_sse[3],
     NLL = nll_sse,
     AIC = aic_sse,
 )
@@ -337,7 +352,7 @@ sse_summary = DataFrame(
 final_summary = vcat(smle_summary, sse_summary, cols=:union)
 sort!(final_summary, :AIC)
 
-final_summary
+display(final_summary)
 
 
 
@@ -369,7 +384,7 @@ end
 
 times
 
-function plot_comparison_with_zoom(final_summary::DataFrame)
+function plot_comparison(final_summary::DataFrame)
     
     # 1. GENERAR EL GRÁFICO PRINCIPAL (t=0 a t=10)
     
@@ -380,11 +395,11 @@ function plot_comparison_with_zoom(final_summary::DataFrame)
                   ylabel="Prevalencia Absoluta (I)",
                   legend=:topleft,
                   size=(800, 600),
-                  ylim=(0, 1000))
+)
     
     M_plotted_main = Set{Int}() 
 
-    time_points = collect(0.0:0.1:1.0) # t=0 a t=10, 11 puntos
+    time_points = times
 
     # --- LOOP PRINCIPAL (Genera todas las trayectorias para el main plot) ---
     for row in eachrow(final_summary)
@@ -399,9 +414,9 @@ function plot_comparison_with_zoom(final_summary::DataFrame)
         
         for t_idx in 1:nSims
             # NOTA: Se asume que simulate_sis_sde retorna una estructura sol
-            sol = simulate_sis_sde(row.beta, γ_ajusted(row.tau), μ, row.sigma,
-                                   [I[1]*N], N, 1.0,
-                                   saveat=0.1, dt=0.001, normalized=0.0)
+            sol = simulate_sis_sde(row.beta, γ, μ, row.sigma,
+                                   [I[1]*N], N, 10,
+                                   saveat=1.0, dt=0.001, normalized=0.0)
             # Almacenamos el vector de la solución en una columna
             I_paths[:, t_idx] = first.(sol.u) 
         end
@@ -434,58 +449,7 @@ function plot_comparison_with_zoom(final_summary::DataFrame)
               marker=marker, markersize = 3, label=label)
     end
     # --- FIN DEL LOOP PRINCIPAL ---
-
-    # 2. CREAR EL GRÁFICO DE INSERCIÓN (ZOOM: t=5 a t=9)
-    
-    zoom_indices = 6:10
-    zoom_time = time_points[zoom_indices]
-    
-    p_zoom = plot(size=(400, 400), margin=10 * Plots.mm) 
-    
-    # Ploteo de los datos observados en el zoom
-    plot!(p_zoom, zoom_time, (I .* N)[zoom_indices], label="",
-          lw=2, marker=:circle, color=:orange, xlims=(.58, 1.02), 
-          ylims=(minimum((I .* N)[zoom_indices]) * 0.9, maximum((I .* N)[zoom_indices]) * 1.1))
-
-    # Re-ejecutar el loop para trazar las líneas SMLE/SSE en el plot de zoom
-    # Aquí es necesario repetir la simulación para tener el mean_path_full en el scope
-    M_plotted_zoom = Set{Int}()
-    for row in eachrow(final_summary)
-
-        if !is_smle(row.method) && row.method != "SSE"
-            continue
-        end
-        
-        # --- REPETICIÓN DE LA SIMULACIÓN PARA EL ZOOM ---
-        nSims = 100
-        I_paths = zeros(length(time_points), nSims)
-        for t_idx in 1:nSims
-            sol = simulate_sis_sde(row.beta, γ_ajusted(row.tau), μ, row.sigma,
-                                [I[1]*N], N, 1.0,
-                                saveat=0.1, dt=0.001, normalized=0.0)
-            I_paths[:, t_idx] = first.(sol.u)
-        end
-        mean_path_full = mean(I_paths, dims=2)[:]
-        # ---------------------------------------------
-
-        mean_path_zoom = mean_path_full[zoom_indices]
-        
-        if row.method == "SSE"
-            plot!(p_zoom, zoom_time, mean_path_zoom, lw=2, color=:red, label="")
-            continue
-        end
-
-        S_val, M_val = extract_MS(row.method)
-        color = color_from_S(S_val)
-        marker = marker_map[M_val]
-
-        # Ploteo de la línea de zoom (sin leyenda)
-        plot!(p_zoom, zoom_time, mean_path_zoom,
-              lw=2, color=color,
-              marker=marker, markersize = 3, label="")
-        
-    end
-    # --- FIN LOOP DE ZOOM ---
+-
 
     # 3. CREAR EL PLOT PARA LA BARRA DE COLOR (LEYENDA SUPERIOR)
     # ... (código de p_cbar) ...
@@ -496,7 +460,7 @@ function plot_comparison_with_zoom(final_summary::DataFrame)
 
 
     # Creamos un plot ficticio de 1x1 para sostener el colorbar
-    heatmap!(p_zoom, reshape(S_data_range, 100, 1), color=S_palette, alpha=0.0, colorbar=true, cbar_title="S")
+    heatmap!(p_main, reshape(S_data_range, 100, 1), color=S_palette, alpha=0.0, colorbar=true, cbar_title="S")
 
     # 4. COMBINAR GRÁFICOS (SOLUCIÓN ESTRUCTURAL DEFINITIVA)
      
@@ -506,96 +470,208 @@ function plot_comparison_with_zoom(final_summary::DataFrame)
 
     p_final = plot(        # a
         p_main,          # b
-        p_zoom,
         size = (1400, 600)
     )
 
     display(p_final)
 end
     
-plot_comparison_with_zoom(final_summary)
-
-simulate_sis_sde(θ0[1], θ0[3], μ, θ0[2], [I[1]*N], N, 10, saveat = 0.1, dt = 0.001, normalized = 0.0).u
-
-I_paths = zeros(nSims, length(time_points))
-I_paths[1, :]
+plot_comparison(final_summary)
 
 
-summary_df = combine(
-    groupby(smle_df, [:S, :M]),
-    :β => mean => :Mean_beta,
-    :σ => mean => :Mean_sigma,
-    :β => std => :Std_beta,
-    :σ => std => :Std_sigma,
-    :β => (x -> quantile(x, 0.975) - quantile(x, 0.025)) => :CI_Length_beta,
-    :σ => (x -> quantile(x, 0.975) - quantile(x, 0.025)) => :CI_Length_sigma,
+function plot_histograms_beta!(
+    df;
+    β_true,
+    β_init,
+    bins = 20
 )
-    
-M_values = sort(unique(summary_df.M))
-    
-# Asignación de marcadores y colores (simples)
-marker_list = [:square, :diamond, :utriangle, :cross, :diamond, :utriangle, :cross]
-marker_map = Dict(M => marker_list[i] for (i, M) in enumerate(M_values))
-    
-# Inicializar el gráfico
-p = plot(
-    title = "Convergencia del Estimador Beta (β) vs. Simulaciones (S)",
-    xlabel = "S (Número de Simulaciones Monte Carlo)",
-    ylabel = "Estimador Promedio de Beta (Mean β)",
-    legend = :right,
-    xscale = :log10, # Usar escala logarítmica para S es común
-    size = (800, 600)
-)
+    Ms = sort(unique(df.M))
+    Ss = sort(unique(df.S))
 
-# Plotear cada serie de M
-for M in M_values
-    # Filtrar el DataFrame para obtener la serie M actual
-    df_M = filter(row -> row.M == M, summary_df)
-        
-    # Plotear la serie
-    plot!(p, df_M.S, df_M.Mean_beta, 
-        label = "M = $(M)",
-        marker = marker_map[M],
-        markersize = 5,
-        lw = 1.5
-    )
-end
+    plots = []
 
-function plot_convergence_precision(summary_df::DataFrame, param::Symbol, metric::Symbol)
-    
-    M_values = sort(unique(summary_df.M))
-    marker_list = [:square, :diamond, :utriangle, :cross, :diamond, :utriangle, :cross]
-    marker_map = Dict(M => marker_list[i] for (i, M) in enumerate(M_values))
-    
-    y_label = metric == :Std_beta ? "Desviación Estándar de β (Std β)" : 
-              metric == :CI_Length_beta ? "Longitud CI 95% de β" : 
-              metric == :Std_sigma ? "Desviación Estándar de σ (Std σ)" : 
-              "Métrica de Precisión"
+    for m in Ms, s in Ss
+        df_sub = filter(row -> row.M == m && row.S == s, df)
+        βvals = df_sub.β
 
-    p = plot(
-        title = "Precisión de $(string(param)) vs. Simulaciones (S)",
-        xlabel = "S (Número de Simulaciones Monte Carlo)",
-        ylabel = y_label,
-        legend = :right,
-        xscale = :log10,
-        size = (800, 600),
-        minorgrid = true # Para mejor visualización en escala log
-    )
+        μ̂ = mean(βvals)
+        σ̂ = std(βvals)
 
-    # Plotear cada serie de M
-    for M in M_values
-        df_M = filter(row -> row.M == M, summary_df)
-        
-        plot!(p, df_M.S, df_M[!, metric], 
-            label = "M = $(M)",
-            marker = marker_map[M],
-            markersize = 5,
-            lw = 1.5
+        p = histogram(
+            βvals;
+            normalize = :pdf,
+            legend = true,
+            title = "M=$m, S=$s",
+            xlabel = "β",
+            label = "Muestra"
         )
+
+        # Normal ajustada (solo si hay variabilidad)
+        if σ̂ > 0
+            xgrid = range(minimum(βvals), maximum(βvals), length = 200)
+            pdf_vals = pdf.(Normal(μ̂, σ̂), xgrid)
+            plot!(p, xgrid, pdf_vals; linewidth = 2, label = "Normal ajustada")
+        end
+
+        # Valor verdadero
+        vline!(p, [β_true]; linestyle = :dash, linewidth = 2, label = "Valor real")
+
+        # Valor inicial
+        vline!(p, [β_init]; linestyle = :dot, linewidth = 2, label = "Valor inicial")
+
+        push!(plots, p)
     end
-    
-    display(p)
+
+    plot(
+        plots...;
+        layout = (length(Ms), length(Ss)),
+        size = (1200, 800)
+    )
 end
 
-plot_convergence_precision(summary_df, :beta, :Std_beta)
-    
+
+β_true = params[1]        # tu valor verdadero
+β_init = θ0[1]           # tu valor inicial
+
+plot_histograms_beta!(
+    smle_df;
+    β_true = β_true,
+    β_init = β_init
+)
+
+function plot_normals_beta!(
+    df;
+    β_true,
+    β_init
+)
+    Ms = sort(unique(df.M))
+    Ss = sort(unique(df.S))
+
+    plots = []
+
+    for m in Ms, s in Ss
+        df_sub = filter(row -> row.M == m && row.S == s, df)
+        βvals = df_sub.β
+
+        μ̂ = mean(βvals)
+        σ̂ = std(βvals)
+
+        # Rango de graficación
+        if σ̂ > 0
+            xmin = μ̂ - 4σ̂
+            xmax = μ̂ + 4σ̂
+        else
+            xmin = μ̂ * 0.999
+            xmax = μ̂ * 1.001
+        end
+
+        xgrid = range(xmin, xmax, length = 300)
+
+        p = plot(
+            xgrid,
+            σ̂ > 0 ? pdf.(Normal(μ̂, σ̂), xgrid) : zeros(length(xgrid));
+            linewidth = 2,
+            label = "Normal ajustada",
+            title = "M=$m, S=$s",
+            xlabel = "β",
+            ylabel = "Densidad",
+            legend = true
+        )
+
+        # Valor verdadero
+        vline!(p, [β_true]; linestyle = :dash, linewidth = 2, label = "Valor real")
+
+        # Valor inicial
+        vline!(p, [β_init]; linestyle = :dot, linewidth = 2, label = "Valor inicial")
+
+        push!(plots, p)
+    end
+
+    plot(
+        plots...;
+        layout = (length(Ms), length(Ss)),
+        size = (1200, 800)
+    )
+end
+
+plot_normals_beta!(
+    smle_df;
+    β_true,
+    β_init
+)
+
+using Statistics
+using Distributions
+using StatsPlots
+using Plots
+
+function plot_scaled_beta!(
+    df;
+    β_true,
+    N,
+    Iβ_inv = nothing
+)
+    Ms = sort(unique(df.M))
+    Ss = sort(unique(df.S))
+
+    plots = []
+
+    for m in Ms, s in Ss
+        df_sub = filter(row -> row.M == m && row.S == s, df)
+
+        Z = sqrt(N) .* (df_sub.β .- β_true)
+
+        μ̂ = mean(Z)
+        σ̂ = std(Z)
+
+        xmin = μ̂ - 4σ̂
+        xmax = μ̂ + 4σ̂
+        xgrid = range(xmin, xmax, length = 300)
+
+        p = plot(
+            xgrid,
+            pdf.(Normal(μ̂, σ̂), xgrid);
+            linewidth = 2,
+            label = "Normal ajustada",
+            title = "Escalada √N — M=$m, S=$s",
+            xlabel = "√N (β̂ − β₀)",
+            ylabel = "Densidad",
+            legend = true
+        )
+
+        # Normal teórica (si se da)
+        if Iβ_inv !== nothing
+            plot!(
+                p,
+                xgrid,
+                pdf.(Normal(0, sqrt(Iβ_inv)), xgrid);
+                linestyle = :dash,
+                linewidth = 2,
+                label = "Normal teórica"
+            )
+        end
+
+        # Línea en 0
+        vline!(p, [0.0]; linewidth = 2, label = "0")
+
+        # Anotación del sesgo escalado
+        annotate!(
+            p,
+            (μ̂, maximum(pdf.(Normal(μ̂, σ̂), xgrid))*0.8,
+             text("mean = $(round(μ̂, sigdigits=3))", 8))
+        )
+
+        push!(plots, p)
+    end
+
+    plot(
+        plots...;
+        layout = (length(Ms), length(Ss)),
+        size = (1200, 800)
+    )
+end
+
+N = length(I) - 1
+plot_scaled_beta!(smle_df; β_true, N)
+
+
