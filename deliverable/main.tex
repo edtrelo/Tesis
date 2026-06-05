@@ -23,6 +23,8 @@
   round-mode = places,
   round-precision = 2
 }
+\usepackage{fontsetup}
+\usepackage{fixdif}   
 \usepackage{pgfplotstable}
 \floatname{algorithm}{Algoritmo}
 \renewcommand{\algorithmicrequire}{\textbf{Input:}}
@@ -66,8 +68,10 @@
 % MATHEMATICAL ENVIROMENTS
 %------------------------------------------
 \newtheorem{theorem}{Teorema}[section]
-\newtheorem{definition}{Definición}[section]
-\newtheorem{proposition}{Proposición}[section]
+\newtheorem{definition}[theorem]{Definición}
+\newtheorem{proposition}[theorem]{Proposición}
+\newtheorem{corollary}[theorem]{Corolario}
+\newtheorem{lemma}[theorem]{Lema}
 \newtheorem*{example}{Ejemplo}
 \newcommand*\btheta{\boldsymbol{\theta}}
 %------------------------------------------
@@ -83,6 +87,35 @@
 \begin{document} % Inicia el documento
 
 \maketitle % Crea portada
+
+% --- Sección de Agradecimientos ---
+\newpage
+\thispagestyle{plain}
+\begin{center}
+    {\Large \bfseries Agradecimientos}
+\end{center}
+
+\vspace{1cm}
+
+A mis padres y familiares, por su apoyo incondicional y por ser el pilar fundamental en mi formación personal y profesional.
+
+A mi asesor de tesis, Fernando Baltazar Larios, por su guía, paciencia y por compartir sus conocimientos esenciales para la culminación de este trabajo.
+
+Al sínodo y a los profesores de la Facultad de Ciencias, por las enseñanzas recibidas durante mis años de estudio.
+
+\vspace{0.5cm}
+
+% --- Mención específica al PAPIIT ---
+Este trabajo de tesis fue realizado gracias al apoyo del \textit{Programa de Apoyo a Proyectos de Investigación e Innovación Tecnológica (PAPIIT)} de 
+la DGAPA-UNAM, mediante el financiamiento otorgado al proyecto IN102224, bajo el cual fui beneficiario de una beca de tesis.
+
+\vspace{1cm}
+
+\begin{flushright}
+    \textit{Edgar Armando Trejo López} \\
+    Ciudad de México, \today
+\end{flushright}
+
 \tableofcontents % Index 
 \markboth{}{}
 

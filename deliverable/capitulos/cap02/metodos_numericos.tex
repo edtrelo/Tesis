@@ -57,7 +57,7 @@ corresponda a $Y_{T}$.
 \vspace{0.2cm}
 \Ensure 
 \parbox[t]{13cm}{
-    Aproximación de la solución a $dX_t=f(X_t,t)dt+g(X_t,t)W_t$ sujeta a 
+    Aproximación de la solución a $\d X_t=f(X_t,t)dt+g(X_t,t)W_t$ sujeta a 
     $X_{t_0}=x_0$ evaluada en 
     $t\in\{t_i=t_0 + i\Delta:\ t_i\leq T,\ i\in \mathbb N_+\}$
 }
@@ -93,7 +93,7 @@ relación iterativa siguiente
 + \sum_{j=1}^m g_{kj}(Y_{\tau_i},\tau_i)\Delta W_i^{(j)}\\
 &+\sum_{j,l=1}^m\sum_{r=1}^dg_{rj}(Y_{\tau_i},\tau_i)
 \left(\frac{\partial g_{kl}}{\delta x^{(r)}}(Y_{\tau_i},\tau_i) 
-\right)\int\limits^{\tau_{i+1}}_{\tau_i} \int\limits^s_{\tau_i}dW_u^{(j)}dW_s^{(l)}
+\right)\int\limits^{\tau_{i+1}}_{\tau_i} \int\limits^s_{\tau_i}\d W_u^{(j)}\d W_s^{(l)}
     \end{split}
 \end{equation}
 para $i=0,...,n-1$ y donde $\Delta W_{i}=W_{\tau_{i+1}}-W_{\tau_i}$. Para una 
@@ -119,7 +119,7 @@ componente de esta aproximación cumple la siguiente relación iterativa
     Y_{\tau_{i+1}}^{(k)}=&Y_{\tau_i}^{(k)} + f_k(Y_{\tau_i},\tau_i)\Delta + 
     \sum_{j=1}^m g_{kj}(Y_{\tau_i},\tau_i)\Delta W_i^{(j)}\\ &
     + \frac{1}{\sqrt{\Delta}}\sum_{j,l=1}^m \left(g_{k,l}(\tilde Y_{j,\tau_i}, \tau_i)- g_{k,l}(Y_{\tau_i},\tau_i) 
-    \right)\int\limits^{\tau_{i+1}}_{\tau_i} \int\limits^s_{\tau_i}dW_u^{(j)}dW_s^{(l)}\\
+    \right)\int\limits^{\tau_{i+1}}_{\tau_i} \int\limits^s_{\tau_i}\d W_u^{(j)}\d W_s^{(l)}\\
     \tilde Y_{j,\tau_i}=& Y_{\tau_i}+f(Y_{\tau_i},\tau_i)\Delta + g_{:,j}(Y_{\tau_i},\tau_i)\sqrt{\Delta}
     \end{split}
 \end{equation}

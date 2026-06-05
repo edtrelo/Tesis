@@ -1,0 +1,23 @@
+\subsection{Fórmula de Itô}
+La fórmula de Itô es el equivalente a la regla de la cadena en el cálculo ordinario.
+
+\begin{theorem}[Fórmula de Itô]
+    Sea $X=(X_t)_{t\in T}$ un proceso de difusión con espacio de estados $\mathcal X\subseteq \mathbb R^d$ y $\phi: \mathcal X \times \mathbb R^+ \to
+\mathbb R^m$ una función conjuntamente medible que es diferenciable continua dos veces respecto al espacio y una vez respecto al tiempo.
+Entonces $Y=(Y_t)_{t\in T}$, donde $Y_t = \phi(X_t,t)$, es un proceso de difusión cuya $k$-ésima entrada cumple la
+\textit{fórmula de Itô}
+\begin{equation}
+    \d Y_t^{(k)} = \frac{\partial \phi^{(k)}(X_t,t)}{\partial t}\d t + \sum_{i=1}^{d}\frac{\partial \phi^{(k)(X_t,t)}}{\partial x^{(i)}}\d X_t^{(i)}
+    + \frac{1}{2}\sum_{i,j=1}^d \frac{\partial^2 \phi^{(k)}(X_t,t)}{\partial x^{(i)}\partial x^{(j)}}\d X_t^{(i)}\d X_t^{(j)}
+\end{equation}
+para $k=1,...,m$, donde el índice superior denota el número de entrada correspondiente. Los términos $\d X_t^{(i)}\d X_t^{(j)}$ se calculan
+de acuerdo a 
+\begin{equation}
+    (\d t)^2=\d t\cdot \d W_t^{(i)}=\d W_t^{(i)}\cdot \d t = 0 \quad \text{y} \quad \d W_t^{(i)}\d W_t^{(j)}=\delta_{ij}\d t,
+\end{equation}
+donde $\delta_{ij}$ es la delta de Kronecker, en conjunto con la EDE que define a $X_t$.
+\end{theorem}
+
+\begin{proof}
+    La demostración de este resultado puede ser consultada en \textcite{oksendalStochasticDifferentialEquations2003}.
+\end{proof}

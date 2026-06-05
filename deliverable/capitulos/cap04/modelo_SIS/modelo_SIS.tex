@@ -2,13 +2,13 @@
 
 El modelo SIS se utiliza para modelar la evolución de una enfermedad donde una infección no otorga inmunidad de por vida,
 es decir, un individuo puede contagiarse una y otra vez de la misma enfermedad. Esta dinámica se esquematiza 
-en la figura \ref{fig:SIS_scheme}. Enfermedades como la gonorrea, infección por neumococo 
+en la Figura \ref{fig:SIS_scheme}. Enfermedades como la gonorrea, infección por neumococo 
 \cite{dejesuscabral-garciaCertainAspectsSIS2024,grayStochasticDifferentialEquation2011} y la sífilis \cite{gabrickFractalFractionalSIS2023} se han 
-estudiado usando este modelo. En estos estudios, el modelo SIS estocástico introduce incertidumbre a la dinámica de propagación. 
-Dependiendo la forma en que este ruido es introducido, se llega a uno u otro modelo. (habla de que dejesuscabral-garcia ya hablan de 
-otras formas de meterle incertidumbre). En \cite{dejesuscabral-garciaCertainAspectsSIS2024}, 
-\cite{grayStochasticDifferentialEquation2011} la aleatoriedad se introduce por medio de la perturbación de tasa de transmisión, 
-y el modelo resultante es con el que se presentará a continuación.
+estudiado usando este modelo. En estos trabajos, el modelo SIS estocástico introduce incertidumbre a la dinámica de propagación. 
+Dependiendo la forma en que este ruido es introducido, se llega a uno u otro modelo. En \cite{dejesuscabral-garciaCertainAspectsSIS2024}
+se discuten brevemente distintos enfoques de modelación. Sin embargo, el enfoque más popular es que la aleatoriedad se introduzca por 
+medio de la perturbación de tasa de transmisión, como en  \cite{dejesuscabral-garciaCertainAspectsSIS2024}, 
+\cite{grayStochasticDifferentialEquation2011}. Desde este enfoque se procederá.
 
 \begin{figure}[h!]
     \centering
@@ -20,23 +20,24 @@ y el modelo resultante es con el que se presentará a continuación.
 En el modelo SIS determinista, la población estudiada se divide en dos grupos: los que tienen la infección y pueden propagarla a otros; 
 y aquellos que pueden contraer la enfermedad como resultado de una interacción con un infectado. Estos grupos se conocen como
 compartimientos. Sea $I_t$ y $S_t$ la proporción de infectados y susceptibles en la población, respectivamente. Suponemos que 
-la población se mantiene constante, y por ende $I_t + S_t = N$, para todo $t\geq 0$. En el modelo SIS determinista, el número 
+la población, se mantiene constante, es decir, $I_t + S_t = N$ para todo $t\geq 0$, donde $N$ es el tamaño de dicha población. 
+En el modelo SIS determinista, el número 
 de personas en cada compartimiento al tiempo $t$ está dada por la solución a la ecuación diferencial ordinaria
 \begin{equation}\label{eq:modeloSISdet}
     \begin{split}
         S_t' &= \mu N - \beta S_tI_t + \gamma I_t - \mu S_t\\
-        I_t' &= b S_tI_t-(\mu + \gamma) I_t,
+        I_t' &= \beta S_tI_t-(\mu + \gamma) I_t,
     \end{split}
 \end{equation}
-donde $\beta,\gamma,\mu >0$ son las tasas de infección, recuperación y muerte per cápita, respectivamente. Este es un modelo muy sencillo, 
+donde $\beta,\gamma,\mu >0$ son las tasas de infección, la tasa de recuperación y la tasa de natalidad y mortalidad per cápita, respectivamente. Este es un modelo muy sencillo, 
 que supone una población con interacciones homogéneas y tasas de contacto constantes e ignora el tiempo de incubación de la enfermedad.
 
-Considérese la segunda ecuación del sistema \ref{eq:modeloSISdet}. Dado que $S_t+I_t = N$, la ecuación puede reescribirse 
+Considérese la segunda ecuación del sistema (\ref{eq:modeloSISdet}). Dado que $S_t+I_t = N$, la ecuación puede reescribirse 
 de la siguiente manera
 \begin{equation}\label{eq:SISinfected}
     dI_t = (\beta I_t(N-I_t)-(\mu + \gamma) I_t)dt.
 \end{equation}
-Nótese que la ecuación \ref{eq:SISinfected} ya describe todo el sistema. \textcite{dejesuscabral-garciaCertainAspectsSIS2024} introducen la aleatoriedad 
+Nótese que la ecuación (\ref{eq:SISinfected}) ya describe todo el sistema. \textcite{dejesuscabral-garciaCertainAspectsSIS2024} introducen la aleatoriedad 
 de la siguiente manera. Si se ve a la tasa de infección $\beta$ como la tasa a la que cada individuo infeccioso establece un potencial 
 contacto infeccioso con otro individuo, entonces un solo infectado realiza $\beta dt$ contactos potencialmente infecciosos con cada uno de los demás individuos de 
 la población en el pequeño intervalo $[t, t+dt]$. Si se hace la suposición que factores ambientales estocásticos actúan 
@@ -47,15 +48,54 @@ Entonces
     \beta' dt = \beta dt + \sigma dW_t 
 \end{equation}
 donde $dW_t = W_{t+dt}-W_t$ y $\{W\}_{t\geq 0}$ es un movimiento Browniano estándar. Sustituyendo esta $\beta dt$ en la ecuación 
-\ref{eq:SISinfected} por $\beta' dt$ se tiene que 
+(\ref{eq:SISinfected}) por $\beta' dt$ se tiene que 
 \begin{equation}\label{eq:modeloSIS}
     dI_t = (\beta I_t(N-I_t)-(\mu + \gamma) I_t)dt + \sigma I_t(N-I_t)dW_t
 \end{equation}
-con valor inicial $I_0 = i_0 \in (0, N)$.
+con valor inicial $I_0 = i_0 \in \{0,1,...,N\}$.
 
-\subsection{Normalización del modelo}
+\subsection{Resultados teóricos}\label{subsec:SIS_resultados_teoricos}
 
-Con el afán de evitar problemas numéricos durante el proceso de inferencia, se normaliza el modelo \ref{eq:modeloSIS}. Sea
+En su trabajo, \textcite{grayStochasticDifferentialEquation2011} presentan las pruebas de algunos resultados teóricos 
+relacionados con la evolución del proceso (\ref{eq:modeloSIS}) en función de los parámetros. Aquí se enuncian para posteriormente contrastar 
+tales resultados teóricos con simulaciones obtenidas al usar los parámetros inferidos. 
+
+\begin{theorem}
+    Sean $R_0^D$ y $R_0^S$ los números de reproducción del modelo SIS determinista y estocástico, respectivamente. Si 
+    \begin{equation}
+        R_0^S:= R_0^D - \frac{\sigma^2N^2}{2(\mu+\gamma)}=\frac{\beta N}{\mu+\gamma}-\frac{\sigma^2N^2}{2(\mu+\gamma)}\leq 1 \text{ y }
+        \sigma² \leq \frac{\beta}{N},
+    \end{equation}
+    entonces para cualquier valor inicial $I_0\in (0,N)$, la solución a la EDE (\ref{eq:modeloSIS}) tiende a cero exponencialmente 
+    casi seguramente, es decir, la enfermedad muere con probabilidad uno.
+\end{theorem}
+% v es max
+% v invertida es min
+\begin{theorem}
+    Si
+    \begin{equation}
+        \sigma^2 >\max\left( \frac{\beta}{N},\ \frac{\beta^2}{2(\mu+\gamma)} \right),
+    \end{equation}
+    entonces para cualquier valor inicial $I_0\in(0,N)$, la solución a la EDE (\ref{eq:modeloSIS}) tiende a cero exponencialmente 
+    casi seguramente, es decir, la enfermedad muere con probabilidad uno.
+\end{theorem}
+
+\begin{theorem}\label{teo:SIS_no_end}
+    Si
+    \begin{equation}
+        R_0^S := \frac{\beta N}{\mu+\gamma}-\frac{\sigma^2N^2}{2(\mu+\gamma)} > 1
+    \end{equation}
+    entonces para todo valor inicial $I_0\in (0,N)$, la solución a la EDE (\ref{eq:modeloSIS}) va a fluctuar alrededor de 
+    un nivel $\xi$ infinitamente seguido con probabilidad uno, donde
+    \begin{equation}
+        \xi = \frac{1}{\sigma^2}\left(\sqrt{\beta^2 - 2\sigma^2(\mu+\gamma)}-(\beta-\sigma^2N) \right).
+    \end{equation}
+\end{theorem}
+
+\subsection{Normalización y transformación del modelo}
+
+Para reducir problemas numéricos, se normaliza el modelo (\ref{eq:modeloSIS}), para que el proceso 
+tome valores en el intervalo $(0,1)$. Sea
 $i_t = \frac{I_t}{N} = \phi(I_t)$. Dado que la nueva variable $i_t$ es una función lineal de $I_t$, se tiene que
 \begin{equation}
         \frac{\partial \phi}{\partial I_t}=\frac{1}{N},\quad 
@@ -65,14 +105,36 @@ Entonces, por el Lema de Itô, se sigue que
 \begin{equation}\label{eq:SISlemaito1}
     di_t = \frac{1}{N}f(I_t,t)dt + \frac{1}{N}g(I_t,t)dW_t.
 \end{equation}
-Sustituyendo $f(I_t,t)=f(Ni_t, t)$ y $g(I_t,t)=g(Ni_t, t)$ en \ref{eq:SISlemaito1} se obtiene
+Sustituyendo $f(I_t,t)=f(Ni_t, t)$ y $g(I_t,t)=g(Ni_t, t)$ en (\ref{eq:SISlemaito1}) se obtiene
 el modelo normalizado
 \begin{equation}\label{eq:modeloSIS_normalizado}
     di_t = (\beta N i_t(1-i_t)-(\mu + \gamma) i_t)dt + \sigma N i_t(1-i_t)dW_t,
 \end{equation}
 donde $i_t\in (0, 1)$.
 
-\input{capitulos/cap04/modelo_SIS/datos.tex}
-\input{capitulos/cap04/modelo_SIS/resultados.tex}
+Uno de los métodos de inferencia que se explorarán usando este modelo es el de Verosimilitud Simulada. 
+\textcite{durhamNumericalTechniquesMaximum2002} recomiendan usar la versión del modelo con ruido aditivo, es 
+decir, aplicando la transformación de Lamperti. Tal transformación está dada por 
+\begin{equation}\label{eq:int_Lamperti_sis}
+    F(i_t) = \int_z^{i_t}\frac{du}{g(u)} = \frac{1}{\sigma N}\int_z^{i_t} \frac{du}{u(1-u)},
+\end{equation}
+donde $z$ es un valor arbitrario en el soporte de $i_t$. Eligiendo $z = \frac{1}{2}$, la integral en
+en (\ref{eq:int_Lamperti_sis}) define la siguiente transformación
+\begin{equation}
+    Y_t = F(i_t) = \frac{1}{\sigma N}\log\left(\frac{i_t}{1-i_t}\right),
+\end{equation}
+cuya inversa está dada por
+\begin{equation}
+    F^{-1}(y) = \frac{e^{\sigma N y}}{1+e^{\sigma N y}}.
+\end{equation}
+Entonces, el proceso $Y_t = F(i_t)$ cumple con la ecuación diferencial estocástica
+\begin{equation}
+    dY_t = \left(\frac{\beta}{\sigma} - \frac{\mu+\gamma}{\sigma N (1-F^{-1}(Y_t))}-\frac{\sigma N}{2}(1-2F^{-1}(Y_t)) \right)dt + dW_t.
+\end{equation}
+
+\input{capitulos/cap04/modelo_SIS/caso1.tex}
+%\input{capitulos/cap04/modelo_SIS/valores_iniciales.tex}
+%\input{capitulos/cap04/modelo_SIS/datos.tex}
+%\input{capitulos/cap04/modelo_SIS/resultados.tex}
 
 

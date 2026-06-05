@@ -5,53 +5,92 @@ using Plots
 
 default_normalized = false
 
-function sis_sde!(du, u, p, t)
-    du .= f(u, p, t)
-end
-
-
 function f(u, p, t)
     I = u[1]
-    β, γ, μ, σ, N, normalized = p
-    if normalized == 1.0
-        β = N*β
-        σ = N*σ
-        N = 1.0
-    end
+    β, γ, μ, σ, N = p
     du = [β * I * (N - I) - (μ + γ) * I]
     return du
 end
 
-
-function sis_noise!(du, u, p, t)
-    du .= g(u, p, t)
+function sis_sde!(du, u, p, t)
+    I = u[1]
+    β, γ, μ, σ, N = p
+    # In-place calculation to avoid allocations
+    du[1] = β * I * (N - I) - (μ + γ) * I
+    return nothing
 end
 
+function F_inv_lampertti(y, σ, N)
+    exp_val = σ*N*y
+    e_val = exp(exp_val)
+    return e_val / (1+e_val)
+end
+
+function f_lampertti(u, p, t)
+    y = u[1]
+    β, γ, μ, σ, N = p
+    I = F_inv_lampertti(y, σ, N)
+    du = [(β/σ) - (μ+γ)/(σ*N*(1-I)) - (1/2)*(σ*N*(1-2*I))]
+    return du
+end
+
+function sis_sde_lampertti!(du, u, p, t)
+    du .= f_lampertti(u, p, t)
+end
 
 function g(u, p, t)
     I = u[1]
-    β, γ, μ, σ, N, normalized = p
-    if normalized == 1.0
-        β = N*β
-        σ = N*σ
-        N = 1.0
-    end
+    β, γ, μ, σ, N = p
     du = [σ * I * (N - I)]
     return du
 end
 
+function sis_noise!(du, u, p, t)
+    I = u[1]
+    _, _, _, σ, N = p
+    du[1] = σ * I * (N - I)
+    return nothing
+end
+
+function g_lampertti(u, p, t)
+    return [1]
+end
+
+function sis_noise_lampertti!(du, u, p, t)
+    du .= g_lampertti(u, p, t)
+end
 
 function simulate_sis_sde(β, γ, μ, σ, X0, N, tf; normalized = 0.0, saveat = 1.0, dt = 0.01)
 
     @assert tf > 0 "El tiempo final debe ser positivo."
+    
+    # Optimization: Handle normalization once before simulation
+    if normalized == 1.0 || normalized == true
+        β = N * β
+        σ = N * σ
+        N = 1.0
+    end
+
     u0 = X0
     tspan = (0.0, tf)
-    p = [β, γ, μ, σ, N, normalized]
+    # Optimization: Use Tuple for parameters (faster than Vector)
+    p = (β, γ, μ, σ, N)
 
-    prob = SDEProblem(
-                    (du, u, p, t) -> sis_sde!(du, u, p, t), 
-                    (du, u, p, t) -> sis_noise!(du, u, p, t), 
-                    u0, tspan, p)
+    prob = SDEProblem(sis_sde!, sis_noise!, u0, tspan, p)
+    sol = solve(prob, EM(), dt=dt, saveat=saveat)
+    #I_vals = sol[2,1:end]  # número de infectados
+    return sol
+end
+
+
+function simulate_sis_sde_lampertti(β, γ, μ, σ, X0, N, tf; saveat = 1.0, dt = 0.01)
+
+    @assert tf > 0 "El tiempo final debe ser positivo."
+    u0 = X0
+    tspan = (0.0, tf)
+    p = (β, γ, μ, σ, N)
+
+    prob = SDEProblem(sis_sde_lampertti!, sis_noise_lampertti!, u0, tspan, p)
     sol = solve(prob, EM(), dt=dt, saveat=saveat)
     #I_vals = sol[2,1:end]  # número de infectados
     return sol
@@ -109,6 +148,7 @@ end
     Obtiene un estimado de las sigmas usando una observación del proceso,
     suponiendo que son observaciones continuas.
 """
+
 function sigmas_by_qv(S, I, t; normalized = default_normalized)
     qvS = sum(diff(S).^2)
     qvI = sum(diff(I).^2)
@@ -127,4 +167,3 @@ function sigmas_by_qv(S, I, t; normalized = default_normalized)
 
     return σβ, σγ
 end
-

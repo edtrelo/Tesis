@@ -1,0 +1,67 @@
+\section{Modelo SIR}
+
+Los modelos epidemiológicos donde se incorporan nacimientos, muertes 
+y migraciones dentro de una población son útiles para 
+modelar enfermedades que se desarrollan en largos periodos de tiempo, 
+como el VIH y la tuberculosis. Estos modelos epidemiológicos se nombran
+demográficos. \textcite{martchevaIntroductionMathematicalEpidemiology2015}
+introduce el modelo SIR demográfico de la siguiente forma. 
+Supóngase que todos los individuos nacen susceptibles y que las tasas de nacimiento
+total y de muerte natural per cápita son $\Lambda$ y $\mu$, respectivamente. Entonces
+$\mu S, \mu I$ y $\mu R$ son las  tasas de mortalidad total en cada uno de los 
+respectivos compartimientos. El modelo
+SIR con demografía está dado por 
+\begin{align}\label{eq:modelo_SIR_demografia}
+    \begin{split}
+        S'(t) &= \Lambda - \beta I S -\mu S,\\
+        I'(t) &= \beta I S - \gamma I - \mu I,\\
+        R'(t) &= \gamma I - \mu R,
+    \end{split}
+\end{align}
+para alguna condición inicial dada. El modelo (\ref{eq:modelo_SIR_demografia}) implica que 
+el tamaño de la población varía con el tiempo y está dada por la ecuación $N'(t)=\Lambda - \mu N(t)$,
+donde $N(t)=S(t)+I(t)+R(t)$. Aunque este tipo de modelos se utiliza principalmente para enfermedades de 
+larga duración, también puede emplearse para enfermedades de corta duración, como la influenza. La forma en 
+que generalmente se incopora aleatoriedad a un modelo epidemiológico compartamental es perturbando
+uno de los parámetros de índole epidemiológica mediante ruido blanco, particularmente la tasa de infección $\beta$.
+\textcite{baltazar-lariosMaximumLikelihoodEstimation2024} proponen un modelo estocástico donde
+la tasa de mortalidad natural es perturbada, obteniendo un sistema de ecuaciones diferenciales estocásticas
+cuya verosimilitud es fácil de encontrar. Siguiendo esta idea,
+supóngase que $\Lambda = \mu$, de modo que el tamaño poblacion de equilibro es $N^*=1$. Bajo esta suposición, las 
+variables $S,I$ y $R$ pueden interpretarse como proporciones de la población total. Si además se introduce 
+una perturbación estocástica en las tasas de mortalidad e infección sustituyendo
+$$\mu \d t \to \mu \d t + \sigma_\mu \d W_t^{(1)},\quad \beta \d t \to \beta \d t + \sigma_\beta \d W_t^{(2)}$$
+y se construyen los términos estocásticos de manera que la identidad $S+I+R=1$ se preserve, se obtiene el modelo estocástico
+\begin{align}\label{eq:modelo_SIR_EDE}
+    \begin{split}
+    dS &= (\mu - \beta IS -\mu S)\d t + \sigma_\mu(1-S)\d W_t^{(1)} - \sigma_\beta IS \d W_t^{(2)},\\
+    dI &= (\beta I S-\gamma I -\mu I)\d t -\sigma_\mu I\d W_t^{(1)} + \sigma_\beta IS \d W_t^{(2)}, \\
+    dR &= (\gamma I - \mu R)\d t - \sigma_\beta R\d W_t^{(1)},
+    \end{split}
+\end{align}
+donde $S(t)+I(t)+R(t)=1$, para todo $t\geq 0$. Dado que la suma $S+I+R$ es constante, el modelo en (\ref{eq:modelo_SIR_EDE}) 
+está completamente definido por las ecuaciones que describen la dinámica de $S$ e $I$, y pueden representarse
+matricialmente como
+\begin{equation}\label{eq:SDE_vectorial}
+    \d X_t = f(X_t,\ \theta)\d t + g(X_t,\ \theta) \d W_t,
+\end{equation}
+donde $X_t = [S_t, I_t]^\top$, el vector de parámetros es $\theta = [\beta, \gamma]^\top$, y
+\begin{equation}
+    f(X_t,\ \theta) := \begin{bmatrix}
+        \mu - \beta S_t I_t -\mu S_t\\
+        \beta S_t I_t - (\mu + \gamma) I_t\\
+    \end{bmatrix}, \quad g(X_t,\ \theta) := \begin{bmatrix}
+        \sigma_\mu (1-S_t) & -\sigma_\beta S_t I_t\\
+        -\sigma_\mu I_t & \sigma_\beta S_t I_t
+    \end{bmatrix}, \quad W_t := \begin{bmatrix}
+        W_t^{(1)}\\
+        W_t^{(2)}\\
+    \end{bmatrix}.
+\end{equation}
+
+Sea $\Sigma=g g^T$ la matriz de covarianza de la perturbación estocástica. La matriz $\Sigma$ es invertible
+si y solo si $\det(g)\not = 0$. El determinante de $g$ es
+\begin{equation}
+    \det(g) = \sigma_\mu \sigma_\beta (1-S_t)I_tS_t - \sigma_\mu \sigma_\beta I_t^2 S_t = \sigma_\mu \sigma_\beta S_t I_t (1-S_t - I_t), 
+\end{equation}
+y es diferente de cero si $S_t, I_t, \sigma_\beta, \sigma_\mu > 0$ y $R_t = 1-S_t - I_t > 0$. 

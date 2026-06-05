@@ -9,6 +9,60 @@ El \textit{Approximate Bayesian Computation} (ABC) engloba un conjunto de técni
 idóneas para afrontar el ajuste de modelos estocásticos en situaciones donde la 
 función de verosimilitud no está disponible. Esta sección se ha construido a partir de 
 la guía que \textcite{minterApproximateBayesianComputation2019}
-elaboraron para aplicar estas técnicas al estudio de epidemias.
+elaboraron para aplicar estas técnicas al estudio de epidemias. 
 
-\subsubsection{Definición de distancias}
+Desde el enfoque Bayesiano, la tarea a realizar es encontrar la distribución de los parámetros
+desconocidos dado que se ha observado los datos $D$, es decir, $P(\theta|D)$, con la dificultad 
+añadida de desconocer a la función de verosimilitud $P(D|\theta)$. La implementación más básica es el 
+algoritmo ABC de aceptación-rechazo que secuencialmente acepta o descarta propuestas para los valores del 
+parámetro de acuerdo a si este conjunto de valores generaría datos simulados $D'$ parecidos a los datos reales 
+observados $D$. Habiendo aceptado $N$ 'partículas', entonces estas constituyen una aproximación a la
+distribución posterior de los parámetros del modelo. Para establecer si los datos simulados y los observados se parecen, se define un conjunto de estadísticas 
+de resumen $S:dim(D)\to \mathbb R^s$ que contiene información relevante del modelo y una distancia que mide la 
+discrepancia entre estas estadísticas. \textcite{minterApproximateBayesianComputation2019} enlistan
+entre estadísticas de resumen útiles en el quehacer epidemiológico al tamaño final de la epidemia,
+el número de individuos infectados en distintos grupos etarios o el número de infectados en una 
+localidad geográfica en particular. Los autores también dan un pseudo algoritmo de esta versión del método 
+ABC, que se presenta en el algoritmo \ref{alg:ABCrejection}.
+
+\begin{algorithm}
+\caption{Método ABC por aceptación-rechazo}
+\label{alg:ABCrejection}
+\begin{algorithmic}[1]
+\Require Datos observados $D$, modelo de simulación de datos $M$, distribución a priori $P$,
+estadísticas de resumen $S$, vector de tolerancias $\varepsilon\in \mathbb{R}^s$, 
+tamaño de la muestra final $N$
+\Ensure 
+\parbox[t]{13cm}{
+    Aproximación a la posteriori $P(\theta|D)$.
+}
+\vspace{0.2cm}
+\State $n \gets 0$ %\Comment{Contador de partículas aceptadas}
+\State $\Theta_{aceptado} \gets \emptyset$ %\Comment{Conjunto vacío para guardar parámetros}
+% Calcular estadísticas observadas 
+\State $\mu_{obs} \gets S(D)$
+
+\While{$n < N$}
+    % Muestrear un candidato 
+    \State $\theta^* \sim P(\theta)$
+    % Simular datos sintéticos 
+    \State $D^* \sim M(\theta^*)$
+    % Calcular estadísticas simuladas 
+    \State $\mu^* \gets S(D^*)$
+    % Calcular distancias por componente: 
+    \State $\Delta_j = d(\mu_{obs, j}, \mu^*_{j})$ para $j = 1, \dots, s$
+    
+    \If{$\forall j \in \{1, \dots, s\} : \Delta_j \le \varepsilon_j$} %\Comment{Criterio de Intersección}
+        \State $\Theta_{aceptado} \gets \Theta_{aceptado} \cup \{\theta^*\}$
+        \State $n \gets n + 1$
+    \EndIf
+\EndWhile
+
+\State \Return $\Theta_{aceptado}$
+\end{algorithmic}
+\end{algorithm}
+
+\textcite{minterApproximateBayesianComputation2019} insisten en que este método es lento, aún 
+realizando una correcta implementación que cuide aspectos como la asignación de memoria. Sin embargo,
+también señalan que, dado a la falta de dependencia entre cada iteración, el algoritmo puede ser 
+paralelizado.

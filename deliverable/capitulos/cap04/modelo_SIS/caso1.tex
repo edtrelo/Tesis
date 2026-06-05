@@ -1,0 +1,74 @@
+\subsection{Caso A: Datos sintéticos}
+
+Para explorar la eficacia de los métodos de inferencia por Esquema de Simulación y de
+Verosimilitud Simulada, se realizó el siguiente experimento: tomando los parámetros 
+usados en un ejemplo de enfermedad gonocócica en \cite{grayStochasticDifferentialEquation2011},
+a saber, $\beta = 2.55504\times 10^{-6}, \mu =  6.84463\times 10^{-5}, 
+\gamma = \frac{1}{55}, I_0 = 1000, N = 10,000$. Se consideraron dos valores para $\sigma$, ($\sigma=1\times 10^{-5},1\times 10^{-6}$).
+Para ambos valores de $\sigma$, los resultados teóricos enunciados en la subsección \ref{subsec:SIS_resultados_teoricos}
+indican que la enfermedad no se extingue y que el número de infectados va a fluctuar alrededor de un valor fijo.
+En la Tabla \ref{tab:syth_params} se reporta el número de reproducción del modelo estocástico y el valor alrededor del cual evoluciona 
+el número de infectados, para cada uno de los valores de $\sigma$ considerados. Se contruyeron $J=50$
+trayectorias de la enfermedad para cada uno de dos valores de $\sigma$,en una escala temporal diaria, con $\Delta=2.5 \times 10^{-3}$,
+y se conservaron las observaciones para los tiempos  $t=k\cdot 365.25$, con $k=0,1,...,10$, es decir, se contó con diez 
+años de datos anuales, siendo este un escenario común para los reportes de esta enfermedad. Para este análisis, el parámetro
+a estimar es la tasa de transmisión $\beta$, que es un escenario común en la estimación de parámetros 
+en modelos epidemiológicos. Por ahora, se omite la estimación de $\sigma$ y se suponen conocidas en cada escenario. 
+Como una medida adicional, para mejorar las aproximaciones construidas en ambos métodos de inferencia, se han transformado los datos 
+a una escala decenal, lo que ayuda a reducir la magnitud del $\Delta_t$ entre las observaciones. Los resultados de la inferencia 
+arrojan estimaciones para la tasa de transmisión $\widetilde{\beta}=\beta\cdot 3652.5$ decenal. Para cada trayectoria, se construyó 
+la trayectoria del respectivo estimador y se calculó la media y la varianza de este según el periodo de tiempo que se consideró
+para realizar la estimación. La Figura \ref{fig:SIS_synth_data} muestra un resumen de las trayectorias simuladas.
+
+\begin{table}[!ht]
+    \centering
+    \begin{threeparttable}
+        \begin{tabular}{
+            >{\raggedright\arraybackslash}m{2cm}
+            >{\centering\arraybackslash}m{2cm}
+            >{\centering\arraybackslash}m{2cm}
+        }
+        \hline
+        Valor de $\sigma$ & $R_0^S$ & $\xi$  \\ \hline
+        $1\times 10^{-5}$ & $1.1260$ & $1,414.78$ \\ 
+        $1\times 10^{-6}$ & $1.3972$ & $2,847.13$ \\\hline
+        \end{tabular}
+        \caption{Condiciones teóricas de los parámetros utilizados para generar los datos sintéticos usados en 
+        la validación de los modelos de inferencia. En ambos casos la enfermedad perdura.}
+        \label{tab:syth_params}
+    \end{threeparttable}
+\end{table}
+
+ 
+\begin{figure}[h!]
+    \centering
+    \includegraphics[scale = 0.15]{capitulos/cap04/figures/SIS_synth_data.png}
+    \caption{Resumen de las trayectorias simuladas para $\sigma=1\times 10^{-5}$ (azul) y $\sigma=1\times 10^{-6}$
+    (azul). Las líneas punteadas son los valores $\xi$ del Teorema \ref{teo:SIS_no_end}, alrededor de los cuales 
+    las trayectorias acaban fluctuando.}
+    \label{fig:SIS_synth_data}
+\end{figure}
+
+En la Figura \ref{fig:SMLEvsSSE} se muestran la trayectoria de cuatro diferentes estimadores, alrededor del valor de 
+$\beta$ real y un margen de error del 5\%, y la trayectoria de la varianza de dichos estimadores. Se consideraron 
+cuatro estimadores: el estimador por Esquema de Simulación (\textit{SSE} por
+\textit{simulation scheme estimator}) y tres estimadores por Verosimilitud Simulada (\textit{SMLE} por
+\textit{simulated maximum likelihood estimator}), con diferentes valores de $M$ y $S$. En ambos escenarios, los cuatro estimadores
+convergen hacia el valor real de $\beta$, aunque para $\sigma = 1\times 10^{-6}$ se nota un ligero sesgo. Como era de esperarse, 
+aumentar el valor de $M$ y $S$ mejora la estimación, pero este impacto parece ser despreciable para efectos prácticos dado el aumento, 
+aunque ligero, de demanda de capacidad computacional, particularmente a mitad del tiempo de análisis. La evolución de la varianza 
+también muestra un comportamiento esperado, pues para todos los estimadores, esta decrece mientras más años de estimaciones se consideren. 
+La diferencia de varianzas entre los  estimadores se vuelve mínima al final del tiempo de análisis. Cabe mencionar que se consideraron distintos valores iniciales para $\beta$ en 
+los algoritmos de optimización, pero todos los valores considerados arrojaron resultados simulares. Se conservó el valor inicial 
+$\beta_0 = 0.001$ (en escala decenal). En general, el estimador de Verosimilitud Simulada tiene un mejor rendimiento, en el sentido que la 
+media está más cerca siempre del valor real, pero la sencillez de implementación del método por Esquema de Simulación le da mérito. 
+ 
+\begin{figure}[h!]
+    \centering
+    \includegraphics[scale = 0.17]{capitulos/cap04/figures/SMLEvsSSE.png}
+    \caption{Resumen de la estimación de $\beta$ en las trayectorias simuladas del modelo SIS, con $\sigma = 1e^{-5}, 1e^{-6}$.
+    Se muestra la convergencia de los estimadores (arriba) y la evolución de la varianza de dichos estimadores conforme el 
+    horizonte temporal crece.}
+    \label{fig:SMLEvsSSE}
+\end{figure}
+
