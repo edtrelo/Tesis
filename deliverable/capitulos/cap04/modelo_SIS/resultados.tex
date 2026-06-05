@@ -1,48 +1,98 @@
 \subsection{Resultados}
 
+Para estimar las tasas de infección y recuperación, se consideró el conjunto de datos en su totalidad y 
+se eligieron tres métodos de inferencia. El primero consiste en tomar la $\beta$ estimada por la regresión
+de la ecuación \ref{eq:SIS_lr} y una $\tau=14$ días. El segundo es el método de estimación por Esquema de Simulación (\textit{SSE}). Y el tercero es 
+el método de Verosimilitud Simulada (\textit{SMLE}), con $M=5$ Y $S=250$. Los valores del primer método se usaron
+como valores iniciales de los optimizadores de los métodos restantes. El valor de $\sigma$ usado durante
+el proceso de estimación la varianza de la regresión \ref{eq:SIS_lr}, como se describió en tal sección. Los 
+resultados de la estimación se presentan en la Tabla \ref{tab:resultadosSIS}, donde la tasa de transmisión y los días de recuperación tras tratamiento 
+han sido transformados a una escala diaria. Para los dos métodos en donde se necesitó optimizar una función, se estableció un
+intervalo de feasibilidad de los parámetros, para que $7\leq \tau \leq 30$ días. 
+ 
+\begin{table}[!ht]
+    \centering
+    \begin{threeparttable}
+        \begin{tabular}{
+            >{\raggedright\arraybackslash}m{4cm}
+            >{\raggedright\arraybackslash}m{4.5cm}
+            >{\raggedright\arraybackslash}m{3.5cm}
+        }
+        \hline
+        \textbf{Método} & \textbf{Estimador de }$\beta$ & \textbf{Estimador de }$\tau$  \\ \hline
+        Regresión lineal & $4.45778048473e-6$ & $14$ \\ 
+        \textit{SSE} & $3.12764988824e-6$ & $22.99$  \\
+        \textit{SMLE (M=5, S=250)} &  $3.12764988816e-6$ & $22.99$  \\ \hline
+        \end{tabular}
+        \caption{Estimadores obtenidos por cada método, transformados a escala diaria.}
+        \label{tab:resultadosSIS}
+    \end{threeparttable}
+\end{table}
+
+Nótese que los estimadores arrojados por los métodos \textit{SSE} y \textit{SMLE} son prácticamente los mismos. En la Figura 
+\ref{fig:SISrealdata} se muestra la trayectoria del valor medio de $J=100$ simulaciones con los valores estimados por cada parámetro. La trayectoria 
+obtenida por los estimadores del método \textit{SMLE} se traspone a la obtenida con los estimadores del método \textit{SSE}. Si
+habría que elegir un estimador, por la sencillez de su implementación, se eligen los estimadores obtenidos por el método \textit{SSE}.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[scale = 0.5]{capitulos/cap04/figures/SISrealdata.png}
+    \caption{Trayectoria de los valores medios de $J=100$ simulaciones obtenidas con los parámetros 
+    estimados por cada método, comparados con los datos reales de infección gonocócica en España.}
+    \label{fig:SISrealdata}
+\end{figure}
+
+Con tal conjunto de estimadores elegido, los resultados teóricos obtenidos por \cite{grayStochasticDifferentialEquation2011}
+indican que la enfermedad va a fluctuar alrededor de un nivel $\xi$ infinitamente seguido, pues $R_0^S=1.01584$.
 
 
+% Sea $\theta = (\beta,\sigma,\tau')$. La estimación de la tasa de infección $\beta$, el ruido $\sigma$ y el tiempo de inicio
+% de tratamiento $\tau'$ se realizó por medio  de dos métodos: por esquema de aproximación y por 
+% verosimilitud simulada. Hay un par de detalles a considerar en cada uno de los métodos.
+% En el caso del esquema de aproximación, la paquetería \texttt{Distributions.jl} de Julia 
+% tiene implementada la función de densidad de la distribución Normal multivariada, dada por
+% \ref{eq:DistNormal}, por lo que no fue necesario usar el desarrollo de la log-verosimilitud
+% en \ref{eq:EMlikelihoodapprox}. 
 
-La estimación de la tasa de infección $\beta$ y el ruido $\sigma$ se realizó por medio 
-de dos métodos: por esquema de aproximación y por 
-verosimilitud simulada. Hay un par de detalles a considerar en cada uno de los métodos.
-En el caso del esquema de aproximación, la paquetería \texttt{Distributions.jl} de Julia 
-tiene implementada la función de densidad de la distribución Normal multivariada, dada por
-\ref{eq:DistNormal}, por lo que no fue necesario usar el desarrollo de la log-verosimilitud
-en \ref{eq:EMlikelihoodapprox}. 
+% Para ambos métodos, una vez fijada la función de verosimilitud, la optimización se realizó usando 
+% el algoritmo Nelder-Mead. Para evitar que los parámetros estimados tomaran valores no plausibles, se usó una transformación
+% logit generalizada para restringir los parámetros a un intervalo definido $\Theta = [\beta_l, \beta_u]\times[\sigma_l,\sigma_u] \times [\tau_l',\tau_u']$,
+% dada por
+% \begin{equation}
+%     \vartheta_i = \varphi(\theta_i) = 
+%         \log\left(\frac{\theta_i - \Theta_{i,l}}{\Theta_{i,u} - \theta_i}
+%      \right),
+% \end{equation}
+% cuya función inversa es
+% \begin{equation}
+%     \theta_i = \varphi^{-1}(\vartheta_i) = 
+%         \Theta_{i,l} + (\Theta_{i,u} - \Theta_{i,l})s(\vartheta_i),
+% \end{equation}
+% para $i\in\{1,2,3\}$, donde $s(x)$ es la función sigmoide
+% \begin{equation}
+%     s(x) = \frac{1}{1 + e^{-x}}.
+% \end{equation}
+% Luego, se realizó la minimización de la log-verosimilitud negativa de los parámetros transformados, 
+% \begin{small}
+%     \begin{equation}
+%         \begin{split}
+%             -\ell_{\vartheta}(\vartheta) &= -\ell_{\theta}(\varphi^{-1}(\vartheta))-\log(|J(\vartheta)|)\\
+%             &= -\ell_\theta(\varphi^{-1}(\vartheta)) - 
+%             \sum_{i=1}^3 \Big( \log(\Theta_{i,u} - \Theta_{i,l})+
+%                 \log(1 - s(\vartheta_i)) + \log s(\vartheta_i) 
+%             \Big),
+%         \end{split}
+%     \end{equation}
+% \end{small}
+% donde $J$ es la matriz Jacobiana de la transformación 
+% $\varphi^{-1}$. Para esta implementación se tomó, de forma un tanto arbitraria, el cubo de restricciones igual a
+% $\Theta = [0,1]\times [0,1]\times[1,28]$. 
 
-Para ambos métodos, una vez fijada la función de verosimilitud, la optimización se realizó usando 
-el algoritmo L-BFGS. Para evitar que los parámetros estimados tomaran valores no plausibles, se usó una transformación
-logit generalizada para restringir los parámetros a un intervalo definido $[\beta_l, \beta_u]\times[\sigma_l,\sigma_u]$,
-dada por
-\begin{equation}
-    \vartheta = \varphi(\theta) = \left( 
-        \log\left(\frac{\beta - \beta_l}{\beta_u - \beta}\right),
-        \log\left(\frac{\sigma - \sigma_l}{\sigma_u - \sigma}\right)
-     \right),
-\end{equation}
-cuya función inversa es
-\begin{equation}
-    \theta = \varphi^{-1}(\vartheta) = \left(
-        \beta_l + (\beta_u - \beta_l)s(\vartheta_1),
-        \sigma_l + (\sigma_u - \sigma_l)s(\vartheta_2)  
-    \right),
-\end{equation}
-donde $s(x)$ es la función sigmoide
-\begin{equation}
-    s(x) = \frac{1}{1 + e^{-x}}.
-\end{equation}
-Luego, se realizó la minimización de la log-verosimilitud negativa de los parámetros transformados, 
-\begin{small}
-    \begin{equation}
-        \begin{split}
-            -\ell_{\vartheta}(\vartheta) &= -\ell_{\theta}(\varphi^{-1}(\vartheta))-\log(|J(\vartheta)|)\\
-            &= -\ell_\theta(\varphi^{-1}(\vartheta)) - \left(\log(\beta_u - \beta_l) + \log(\sigma_u - \sigma_l) + \sum_{i=1}^{2}\left[
-                \log(1 - s(\vartheta_i)) + \log s(\vartheta_i) 
-            \right]
-            \right) \\
-        \end{split}
-    \end{equation}
-\end{small}
-donde $J$ es la matriz Jacobiana de la transformación 
-$\varphi^{-1}$.
+% La estimación por verosimilitud simulada consta de dos hiperparámetros: $S$, el número de muestras de Monte Carlo  
+% utilizadas para estimar una integral, y $M$, el número de divisiones a construir
+% entre dos observaciones consecutivas. \textcite{brandtSimulatedLikelihoodEstimation2002} señalan que para una 
+% difusión con este número de parámetros, $2500-5000$ simulaciones deberían bastar. Se consideran entonces tres escenarios:
+% $S=500,2500,5000$. También mencionan que una $M$ de entre cinco y diez es suficiente para datos con frecuencias diarias o semanales.
+% Esto es utilizando una escala donde $t=1$ corresponde a un día. Dado que estamos trabajando en una escala decenal con 
+% datos anuales, los valores $M=5,10$ deberían bastar. Se estimarán los  parámetros con seis combinaciones de los 
+% hiperparámetros $(S,M)$ en $J=50$ distintas iteraciones.

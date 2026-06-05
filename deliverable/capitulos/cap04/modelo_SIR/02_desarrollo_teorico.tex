@@ -1,0 +1,171 @@
+\input{capitulos/cap04/modelo_SIR/01_intro.tex}
+
+\subsection{Estimación simultánea de los parámetros}
+
+Antes de proceder con el cálculo analítico de los estimadores y la función de verosimilitud, es 
+necesario garantizar la existencia de la solución del sistema \eqref{eq:SDE_vectorial} y acotar el dominio para evitar los estados absorbentes y la singularidad de la matriz de covarianza $\Sigma$.
+
+\begin{proposition}[Existencia y unicidad de la solución]
+    Para cualquier condición inicial $X_0 = (S_0, I_0)^\top \in \mathcal{D} := \{(S,I) \in \mathbb{R}^2 : S>0, I>0, S+I < 1\}$, el sistema de ecuaciones diferenciales estocásticas \eqref{eq:SDE_vectorial} admite una única solución fuerte que no explota en tiempo finito.
+\end{proposition}
+
+\begin{proof}
+    Los coeficientes del sistema \eqref{eq:SDE_vectorial} están dados por la función de deriva $f(X_t, \theta)$ y la matriz de difusión $g(X_t, \theta)$. Por definición del modelo, ambas funciones son combinaciones polinomiales de las variables de estado $S_t$ e $I_t$. Puesto que todo polinomio es continuamente diferenciable, sus derivadas parciales están acotadas en cualquier subconjunto compacto. En consecuencia, $f$ y $g$ satisfacen la condición local de Lipschitz en el dominio abierto $\mathcal{D}$.
+    
+    Por los teoremas clásicos de existencia para ecuaciones diferenciales estocásticas, la condición local de Lipschitz garantiza la existencia y unicidad de una solución fuerte local hasta un tiempo de explosión (o tiempo de salida del dominio) $\tau_e$. Dado que la estructura del sistema preserva estrictamente la identidad poblacional $S_t + I_t + R_t = 1$ para todo $t \geq 0$, las trayectorias de la solución están casi seguramente acotadas en el conjunto compacto $[0,1]^2$. Esta acotación uniforme impide que las trayectorias del proceso diverjan a infinito en un tiempo finito, lo que implica que $\tau_e = \infty$ casi seguramente. Por lo tanto, la solución fuerte existe y es única para todo $t \geq 0$.
+\end{proof}
+
+La inversión de esta matriz requiere estrictamente que $\det(g) = \sigma_\mu \sigma_\beta S_t I_t R_t \not= 0$. En 
+lugar de imponer un tiempo de paro arbitrario, se recrea la idea de \textcite{baltazar-lariosMaximumLikelihoodEstimation2024}
+y se sustentará la acotación en la dinámica intrínseca del brote epidémico. Partiendo del sistema determinista subyacente, 
+la dinámica de los infectados está regida por $I'(t) = \beta I S - (\gamma + \mu) I$.  En el equilibrio libre de enfermedad, 
+donde la proporción de susceptibles es $S \approx 1$, la tasa de crecimiento inicial de los 
+infectados es proporcional a $\beta - (\gamma + \mu)$. De aquí se deriva el número de reproducción determinista $\mathcal{R}_0$, 
+definido como el número promedio de infecciones secundarias producidas por un individuo infeccioso introducido en una población 
+completamente susceptible. El número de reproducción del modelo determinista es
+\begin{equation}\label{eq:R0_definicion}
+\mathcal{R}_0 = \frac{\beta}{\gamma + \mu}.
+\end{equation}
+Supóngase la condición estricta $\mathcal{R}_0 > 1$, lo cual garantiza que la enfermedad tiene el potencial de invadir la población. 
+Bajo esta premisa de un brote activo, existe un intervalo temporal $[0, T]$ correspondiente a la fase de crecimiento de la epidemia. 
+Durante este periodo, la cantidad de infectados es estrictamente mayor a su nivel inicial, es decir, $I_t > I_0 > 0$. Simultáneamente, 
+el constante contagio agota el conjunto de susceptibles de manera monotónica decreciente. Por lo tanto, la proporción $S_t$ será siempre
+menor a su valor inicial $S_0$, pero estará acotada inferiormente por la reserva restante al final del periodo de observación $T$, 
+cumpliendo $S_T \leq S_t < S_0$.
+
+Estas propiedades epidemiológicas nos permiten definir un conjunto de persistencia natural $\Omega$, donde se asegura la positividad 
+y acotación estricta de las variables de estado involucradas en los denominadores de las funciones de transición,
+\begin{equation}\label{eq:conjunto_omega}
+\Omega := \{(S, I, R) \times [0, T] : S_T \leq S_t < S_0, \ I_t > I_0\}.
+\end{equation}
+
+Todo el análisis de inferencia estadística subsecuente se condiciona al evento de persistencia del sistema en el conjunto $\Omega$. 
+Bajo esta restricción, los componentes de la función de deriva $f$ operan sobre un espacio compacto alejado de cero, por lo que existe 
+una constante $C>0$ tal que $||f(X_\tau,\ \theta)|| \leq C$ para todo $\tau \in [0, t]$. En consecuencia, se satisface trivialmente la 
+condición de Novikov,
+\begin{equation}
+\mathbb{E}\left[ \exp\left(\frac{1}{2}\int_0^{t} ||f(X_\tau,\ \theta)||^2\, \d\tau\right) \right] \leq \exp\left(\frac{1}{2}C^2 t \right) < \infty.
+\end{equation} 
+
+La satisfacción de la condición de Novikov legitima el uso del Teorema de Girsanov. El estimador de máxima verosimilitud de $\theta$ es aquel 
+que maximiza la derivada de Radon-Nikodym $Z_\theta(X)$ evaluada en el intervalo de observación, donde
+\begin{equation}\label{eq:likelihood_Girsanov}
+    Z_\theta(X) = \exp\Bigg(
+            -\frac{1}{2}\int_0^{t} f(X_\tau,\theta)^\top 
+            \Sigma^{-1}f(X_\tau,\theta)\, \d\tau 
+            + \int_0^{t} f(X_\tau,\theta)^\top \Sigma^{-1}\, \d X_\tau
+            \Bigg).
+\end{equation}
+
+La matriz $\Sigma^{-1} = (g g^\top)^{-1}$ está dada por
+\begin{equation*}
+\Sigma^{-1} =
+\frac{1}{\sigma_\mu^2 \sigma_\beta^2 S_t^2 I_t^2 R_t^2}
+\begin{bmatrix}
+\sigma_\mu^2 I_t^2 + \sigma_\beta^2 S_t^2 I_t^2 &
+\sigma_\mu^2 I_t (1-S_t) + \sigma_\beta^2 S_t^2 I_t^2 \\
+\sigma_\mu^2 I_t (1-S_t) + \sigma_\beta^2 S_t^2 I_t^2 &
+\sigma_\mu^2 (1-S_t)^2 + \sigma_\beta^2 S_t^2 I_t^2
+\end{bmatrix}.
+\end{equation*}
+
+Nótese que cada una de las matrices subyacentes es de rango uno, pudiendo 
+descomponerse como el producto de un vector columna por un vector fila, es decir,
+\[
+\Sigma^{-1} = \frac{1}{\sigma_\mu^2 \sigma_\beta^2 S_t^2 I_t^2 R_t^2}
+\left[
+\sigma_\mu^2
+\begin{bmatrix}
+I_t\\
+1-S_t
+\end{bmatrix}
+\begin{bmatrix}
+I_t & 1-S_t
+\end{bmatrix}
++
+\sigma_\beta^2 S_t^2 I_t^2
+\begin{bmatrix}
+1\\
+1
+\end{bmatrix}
+\begin{bmatrix}
+1 & 1
+\end{bmatrix}
+\right].
+\]
+
+Se definen los vectores auxiliares y las proyecciones de la deriva de la siguiente manera
+\[
+v_1 := \begin{bmatrix} I_t \\ 1-S_t \end{bmatrix}, \quad v_2 := \begin{bmatrix} 1 \\ 1 \end{bmatrix},
+\]
+\[
+a_t := v_1^\top f(X_t,\theta) = \beta S_t I_t R_t - \gamma I_t(1-S_t),
+\]
+\[
+b_t := v_2^\top f(X_t,\theta) = \mu R_t - \gamma I_t.
+\]
+
+Al aplicar esta descomposición algebraica sobre la ecuación \eqref{eq:likelihood_Girsanov} y extraer el 
+logaritmo, la log-verosimilitud se simplifica a
+\begin{equation}\label{eq:log_likelihood_SIR}
+    \begin{aligned}
+        \log Z_\theta(X) =&
+        -\frac{1}{2}\int_0^{t} 
+        \frac{a_\tau^2}{\sigma_\beta^2 S_\tau^2 I_\tau^2 R_\tau^2}\, \d\tau
+        +
+        \int_0^{t} 
+        \frac{a_\tau}{\sigma_\beta^2 S_\tau^2 I_\tau^2 R_\tau^2}
+        \big(I_\tau \d S_\tau + (1-S_\tau)\d I_\tau\big)\\
+      & -\frac{1}{2}\int_0^{t} 
+        \frac{b_\tau^2}{\sigma_\mu^2 R_\tau^2}\, \d\tau
+        +
+        \int_0^{t} 
+        \frac{b_\tau}{\sigma_\mu^2 R_\tau^2}
+        (\d S_\tau + \d I_\tau).
+\end{aligned}
+\end{equation}
+
+El objetivo es maximizar \eqref{eq:log_likelihood_SIR} con respecto a $\theta = [\beta, \gamma]^\top$. Derivando parcialmente la ecuación con respecto a $\beta$ y aplicando la regla de la cadena ($\frac{\partial a_\tau}{\partial \beta} = S_\tau I_\tau R_\tau$ y $\frac{\partial b_\tau}{\partial \beta} = 0$), se obtiene:
+\begin{equation}\label{eq:cpo_beta}
+    \int_0^{t} \frac{a_\tau}{\sigma_\beta^2 S_\tau I_\tau R_\tau} \, \d\tau = \int_0^{t} \frac{1}{\sigma_\beta^2 S_\tau I_\tau R_\tau} \big(I_\tau \, \d S_\tau + (1-S_\tau)\, \d I_\tau\big).
+\end{equation}
+
+De manera análoga, derivando parcialmente con respecto a $\gamma$ ($\frac{\partial a_\tau}{\partial \gamma} = -I_\tau(1-S_\tau)$ y $\frac{\partial b_\tau}{\partial \gamma} = -I_\tau$), se genera la segunda condición:
+\begin{equation}\label{eq:cpo_gamma}
+    \begin{aligned}
+    \int_0^{t} \frac{a_\tau (1-S_\tau)}{\sigma_\beta^2 S_\tau^2 I_\tau R_\tau^2} \, \d\tau + \int_0^{t} \frac{b_\tau I_\tau}{\sigma_\mu^2 R_\tau^2} \, \d\tau = & \int_0^{t} \frac{1-S_\tau}{\sigma_\beta^2 S_\tau^2 I_\tau R_\tau^2} \big(I_\tau \, \d S_\tau + (1-S_\tau)\, \d I_\tau\big) \\
+    & + \int_0^{t} \frac{I_\tau}{\sigma_\mu^2 R_\tau^2} (\d S_\tau + \d I_\tau).
+\end{aligned}
+\end{equation}
+
+Al sustituir las estructuras de $a_\tau$ y $b_\tau$ dentro de \eqref{eq:cpo_beta} y \eqref{eq:cpo_gamma}, se construye 
+un sistema lineal de la forma $\mathbf{A}_{t} \hat{\theta}_{t} = \mathbf{B}_{t}$, donde
+\begin{equation}\label{eq:matriz_A_def}
+    \mathbf{A}_{t} = 
+    \begin{bmatrix}
+        \int_0^{t} \frac{1}{\sigma_\beta^2} \, \d\tau & -\int_0^{t} \frac{1-S_\tau}{\sigma_\beta^2 S_\tau R_\tau} \, \d\tau \\[8pt]
+        -\int_0^{t} \frac{1-S_\tau}{\sigma_\beta^2 S_\tau R_\tau} \, \d\tau & \int_0^{t} \left( \frac{(1-S_\tau)^2}{\sigma_\beta^2 S_\tau^2 R_\tau^2} + \frac{I_\tau^2}{\sigma_\mu^2 R_\tau^2} \right) \d\tau
+    \end{bmatrix},
+\end{equation}
+\begin{align}
+    B_{1,t} &= \int_0^{t} \frac{1}{\sigma_\beta^2 S_\tau I_\tau R_\tau} \big(I_\tau \, \d S_\tau + (1-S_\tau)\, \d I_\tau\big), \\
+    B_{2,t} &= -\int_0^{t} \frac{1-S_\tau}{\sigma_\beta^2 S_\tau^2 I_\tau R_\tau^2} \big(I_\tau \, \d S_\tau + (1-S_\tau)\, \d I_\tau\big) - \int_0^{t} \frac{I_\tau}{\sigma_\mu^2 R_\tau^2} (\d S_\tau + \d I_\tau) + \int_0^{t} \frac{\mu I_\tau}{\sigma_\mu^2 R_\tau} \, \d\tau.
+\end{align}
+
+Para garantizar la existencia del estimador conjunto, se demuestra analíticamente la invertibilidad 
+de la matriz $\mathbf{A}_{t}$ mediante su determinante. Por la desigualdad de Cauchy-Schwarz, se cumple la siguiente 
+relación estricta (dada la no proporcionalidad entre las funciones integrando acotadas en $\Omega$),
+\begin{equation}\label{eq:cauchy_schwarz}
+    \left( \int_0^{t} \frac{1-S_\tau}{\sigma_\beta^2 S_\tau R_\tau} \, \d\tau \right)^2 < \left( \int_0^{t} \frac{1}{\sigma_\beta^2} \, \d\tau \right) \left( \int_0^{t} \frac{(1-S_\tau)^2}{\sigma_\beta^2 S_\tau^2 R_\tau^2} \, \d\tau \right).
+\end{equation}
+Aplicando esta desigualdad sobre el desarrollo del determinante, se concluye que $\det(\mathbf{A}_{t}) > 0$. 
+Por lo tanto, el estimador conjunto $\hat{\theta}_{t} = [\hat{\beta}_{t}, \hat{\gamma}_{t}]^\top$ se obtiene 
+de
+\begin{equation}\label{eq:estimador_conjunto}
+    \begin{bmatrix}
+        \hat{\beta}_{t} \\
+        \hat{\gamma}_{t}
+    \end{bmatrix} = \mathbf{A}_{t}^{-1} \mathbf{B}_{t}.
+\end{equation}
+
+\input{capitulos/cap04/modelo_SIR/0201_demostracion_consistencia.tex}

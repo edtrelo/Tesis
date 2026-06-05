@@ -1,0 +1,92 @@
+\begin{proposition}
+    Supóngase que el número de reproducción determinista cumple $\mathcal{R}_0 > 1$. Condicionado a la persistencia del 
+    sistema epidémico en el conjunto $\Omega$ para una ventana temporal $[0, T]$, los componentes del estimador de máxima 
+    verosimilitud conjunto $\hat{\theta}_{T} = [\hat{\beta}_{T}, \hat{\gamma}_{T}]^\top$ definido en \eqref{eq:estimador_conjunto} son 
+    fuertemente consistentes para sus respectivos parámetros verdaderos $\beta_0$ y $\gamma_0$.
+\end{proposition}
+
+\begin{proof}
+    Condicionado a la persistencia del sistema en $\Omega$, al sustituir las formas diferenciales verdaderas generadas por $\theta_0$ dentro 
+    de $\mathbf{B}_{T}$, la estructura estocástica se reduce algebraicamente a la identidad $\mathbf{B}_{T} = \mathbf{A}_{T} \theta_0 + \mathbf{M}_{T}$. 
+    Multiplicando por la inversa de $\mathbf{A}_{T}$, aislamos la diferencia matricial
+    \begin{equation}\label{eq:discrepancia_omega}
+        \begin{bmatrix} \hat{\beta}_{T} - \beta_0 \\ \hat{\gamma}_{T} - \gamma_0 \end{bmatrix} = \mathbf{A}_{T}^{-1} \begin{bmatrix} M_1(T) \\ M_2(T) \end{bmatrix},
+    \end{equation}
+    donde $\mathbf{M}_{T}$ es el vector de integrales estocásticas de error
+    \begin{align}
+        M_1(T) &= \int_0^{T} \frac{1}{\sigma_\beta} \, \d W_\tau^{(2)}, \\
+        M_2(T) &= \int_0^{T} \left( -\frac{1-S_\tau}{\sigma_\beta S_\tau R_\tau} \, \d W_\tau^{(2)} - \frac{I_\tau}{\sigma_\mu R_\tau} \, \d W_\tau^{(1)} \right).
+    \end{align}
+
+    La matriz$\mathbf{A}_{T}$ puede descomponerse en sus elementos escalares
+    \begin{equation}
+        \mathbf{A}_{T} = \begin{bmatrix} J_1(T) & J_{12}(T) \\ J_{12}(T) & J_2(T) \end{bmatrix},
+    \end{equation}
+    donde sus entradas están dadas por las integrales deterministas
+    \begin{align}
+        J_1(T) &= \int_0^{T} \frac{1}{\sigma_\beta^2} \, \d\tau = \frac{T}{\sigma_\beta^2}, \\
+        J_{12}(T) &= -\int_0^{T} \frac{1-S_\tau}{\sigma_\beta^2 S_\tau R_\tau} \, \d\tau, \\
+        J_2(T) &= \int_0^{T} \left( \frac{(1-S_\tau)^2}{\sigma_\beta^2 S_\tau^2 R_\tau^2} + \frac{I_\tau^2}{\sigma_\mu^2 R_\tau^2} \right) \d\tau.
+    \end{align}
+
+    Se define el determinante como $D(T) = J_1(T)J_2(T) - J_{12}(T)^2$. Por la desigualdad de Cauchy-Schwarz demostrada previamente, se cumple 
+    rigurosamente que $D(T) > 0$. Más aún, dado que el sistema opera en confinamiento dentro de $\Omega$, las variables de estado se encuentran 
+    uniformemente alejadas del cero ($S_\tau \ge S_T > 0$ y $R_\tau \ge R_{\min} > 0$). Esto garantiza que las integrales $J_1(T), J_2(T), J_{12}(T)$
+    están uniformemente acotadas superiormente, y en consecuencia, que el determinante $D(T)$ posee una cota inferior constante y estrictamente positiva, 
+    evitando singularidades asintóticas.
+    
+    Al calcular la inversa analítica $\mathbf{A}_{T}^{-1} = \frac{1}{D(T)} \begin{bmatrix} J_2(T) & -J_{12}(T) \\ -J_{12}(T) & J_1(T) \end{bmatrix}$ y 
+    aplicar la multiplicación matricial en \eqref{eq:discrepancia_omega}, la discrepancia de cada estimador queda aislada escalarmente
+    \begin{align}
+        \hat{\beta}_{T} - \beta_0 &= \frac{J_2(T) M_1(T) - J_{12}(T) M_2(T)}{D(T)}, \label{eq:beta_descomp} \\
+        \hat{\gamma}_{T} - \gamma_0 &= \frac{-J_{12}(T) M_1(T) + J_1(T) M_2(T)}{D(T)}. \label{eq:gamma_descomp}
+    \end{align}
+
+    Aplicando el valor absoluto y la desigualdad triangular sobre \eqref{eq:beta_descomp}, se deduce la siguiente cota superior para la tasa de infección
+    \begin{equation}
+        |\hat{\beta}_{T} - \beta_0| \le \frac{|J_2(T)|}{|D(T)|}|M_1(T)| + \frac{|J_{12}(T)|}{|D(T)|}|M_2(T)|.
+    \end{equation}
+    Puesto que las componentes $J(T)$ y el inverso del determinante $D(T)$ son completamente deterministas y se demostró su acotación estricta por $\Omega$, existen 
+    constantes finitas $K_{\beta,1}, K_{\beta,2} > 0$ tales que
+    \begin{equation}\label{eq:cota_final_beta}
+        |\hat{\beta}_{T} - \beta_0| \le K_{\beta,1} |M_1(T)| + K_{\beta,2} |M_2(T)|.
+    \end{equation}
+    De forma simétrica, existen constantes $K_{\gamma,1}, K_{\gamma,2} > 0$ para acotar asintóticamente la tasa de recuperación
+    \begin{equation}\label{eq:cota_final_gamma}
+        |\hat{\gamma}_{T} - \gamma_0| \le K_{\gamma,1} |M_1(T)| + K_{\gamma,2} |M_2(T)|.
+    \end{equation}
+
+    Llegado a este punto, la convergencia fuerte de ambos estimadores recae exclusivamente en probar el desvanecimiento de las integrales de error $M_1(T)$ y $M_2(T)$ en el esquema asintótico de la ventana temporal $[0, T]$. 
+
+    Siguiendo el esquema de partición propuesto en \cite{baltazar-lariosMaximumLikelihoodEstimation2024}, se define la 
+    sucesión de instantes $t_0 = 0$ y $t_k = T(1 - 1/k)$ para $k \ge 1$. El tamaño del k-ésimo subintervalo obedece 
+    $t_{k+1} - t_k = T\frac{1}{k(k+1)} < \frac{T}{k}$. A su vez, se contruyen las variables aleatorias discretas $\xi_{1,k}$ y $\xi_{2,k}$ 
+    como los incrementos de las martingalas locales $M_1$ y $M_2$ sobre $[t_k, t_{k+1}]$. 
+    
+    Por la definición de la integral de Itô, $\mathbb{E}[\xi_{j,k}] = 0$. Invocando la isometría de Itô y explotando el confinamiento de las 
+    funciones integrando dictado por $\Omega$, la varianza teórica de cada incremento satisface
+    \begin{equation}
+        \mathbb{E}[\xi_{j,k}^2] = \mathbb{E}\left[ \int_{t_k}^{t_{k+1}} (\mathcal{H}_{j,\tau})^2 \, \d\tau \right] < C_j (t_{k+1} - t_k) < C_j \frac{T}{k}, \quad j \in \{1,2\},
+    \end{equation}
+    donde $\mathcal{H}_{j,\tau}$ denota los integrandos respectivos de las formas en $\mathbf{M}_T$ y $C_1, C_2$ son sus correspondientes cotas superiores globales. Multiplicando por $k$ y evaluando el límite asintótico, se sostiene $\lim_{k \to \infty} k \mathbb{E}[\xi_{j,k}^2] \le C_j T$.
+
+    Aplicando la Ley Fuerte de los Grandes Números, se garantiza que con probabilidad uno
+    \begin{equation}
+        \lim_{N \to \infty} \frac{\sum_{k=0}^{N} \xi_{j,k}}{\sum_{k=0}^{N} \mathbb{E}[\xi_{j,k}^2]} = 0.
+    \end{equation}
+    Bajo esta relación estructural, la sumatoria de incrementos $\sum_{k=0}^{N} \xi_{j,k}$ no es sino la reconstrucción de 
+    la integral estocástica continua $M_j(t_{N+1})$. Dado el comportamiento límite de la sucesión, se deduce que el numerador debe 
+    converger a cero casi seguramente
+    \begin{equation}\label{eq:limite_discreto_M}
+        \lim_{N \to \infty} M_j(t_{N+1}) = M_j(T) = 0 \quad \text{casi seguramente para } j \in \{1,2\}.
+    \end{equation}
+
+    Finalmente, evaluando las conclusiones de \eqref{eq:limite_discreto_M} sobre las cotas de los estimadores \eqref{eq:cota_final_beta} y \eqref{eq:cota_final_gamma}, 
+    el ruido estocástico colapsa la diferencia empírica
+    \begin{align}
+        \lim_{N \to \infty} |\hat{\beta}_{T} - \beta_0| &\le K_{\beta,1}(0) + K_{\beta,2}(0) = 0, \\
+        \lim_{N \to \infty} |\hat{\gamma}_{T} - \gamma_0| &\le K_{\gamma,1}(0) + K_{\gamma,2}(0) = 0.
+    \end{align}
+    Esto demuestra, componente a componente, que $\hat{\beta}_T \xrightarrow{c.s.} \beta_0$ y $\hat{\gamma}_T \xrightarrow{c.s.} \gamma_0$, 
+    estableciendo la consistencia fuerte del método.
+\end{proof}

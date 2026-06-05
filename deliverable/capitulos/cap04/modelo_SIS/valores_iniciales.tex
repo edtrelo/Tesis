@@ -1,0 +1,29 @@
+\subsection{Valor inicial de $\beta$ y estimadores de $\sigma$}\label{sec:SIS_valores_iniciales}
+
+Para calcular los estimadores de máxima verosimilitud, es necesario proveer al algoritmo de optimización de un valor inicial. 
+Supóngase, como es común, que la tasa de mortalidad y de recuperación son conocidas o con un valor inicial fijo, en caso de que también
+se vayan a estimar.  Considérese el modelo SIS normalizado, 
+donde, dando un paso discreto, la diferencia entre la prevalencia al tiempo $t_{i+1}$ y $t_{i}$ es aproximadamente
+\begin{equation}\label{eq:SIS_discreto}
+    i_{t_{i+1}} - i_{t_i} = (\beta N i_{t_i} (1 - i_{t_i}) - (\mu + \gamma) i_{t_i})\Delta_i + \sigma N (1-i_{t_i})\sqrt{\Delta_i}Z_i,
+\end{equation}
+donde $\Delta_i = t_{i+1}-t_i$ y $Z_i \sim N(0,1)$, para $i = 0,...,n-1$. Tomando la ecuación (\ref{eq:SIS_discreto}) y dividiendo 
+por el coeficiente que acompaña a $\sigma Z_i$, se obtiene 
+\begin{equation}\label{eq:SIS_lr}
+    \frac{(i_{t_{i+1}} - i_{t_i})+(\mu+\gamma)i_{t_i}\Delta_i}{N (1-i_{t_i})\sqrt{\Delta_i}} = \beta i_{t_i}\sqrt{\Delta_i} + \sigma Z_i,
+\end{equation} 
+que es una regresión lineal sin intercepto donde se cumple la homoscedasticidad, es decir, la varianza de los residuales es contante. Luego,
+se toma al valor inicial de la tasa de transmisión $\beta_0$ como la pendiente estimada del modelo (\ref{eq:SIS_lr}). La estimación de la
+varianza de los residuales del mismo modelo sirve para definir una estimador $\sigma_{lr}$ de $\sigma$. Además, si las observaciones están lo suficientemente cercanas $\Delta  \lll 1$, la varianza cuadrática empírica de $I$ en el intervalo $[0, T]$ es aproximadamente igual a 
+\begin{equation}\label{eq:approx_qv}
+    [i]^{(n)}_{T} = \sum_{t=0}^{n-1} (\hat{i}_{t+1} - \hat{i}_{t})^2 \approx \sigma^2  N^2 Q\left(\mathcal L\left(\left\{(t, \hat{i}_t^2(1-\hat{i}_t)^2): 
+    t=t_0,...,T\right\}\right), t_0, T\right),
+\end{equation}
+donde $\mathcal L(\{(x_1,y_1),...,(x_n,y_n)\})$ es una interpolación lineal de $\{(x_1,y_1),...,(x_n,y_n)\}$ y $Q(f,a,b)$ es una
+aproximación numérica de la integral definida de $f$ en $[a,b]$. Despejando $\sigma$ en la ecuación (\ref{eq:approx_qv}), se define a
+$\sigma$, como
+\begin{equation}
+    \sigma_{qv} = \left(\frac{\sum\limits_{t=0}^{n-1} (\hat{i}_{t+1} - \hat{i}_{t})^2}{N^2 Q\left(\mathcal L\left(\left\{(t, \hat{i}_t^2(1-\hat{i}_t)^2): 
+    t=0.0,...,T\right\}\right), 0.0, T\right)}\right)^{\frac{1}{2}}
+\end{equation}
+como el estimador por variación cuadrática de $\sigma$.

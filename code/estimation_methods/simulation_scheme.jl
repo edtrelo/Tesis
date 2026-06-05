@@ -23,9 +23,21 @@ data = CSV.read(
 
 I = data.prevalence
 N = mean(data.population)
-γ = 1/(21/(365.25*10))
+τ_t  = (7/(365.25*10))
+τ_i = (7/(365.25*10))
 μ = 1/(8.267-1.5)
 I = I / N
+
+times = collect(0.0:0.1:1.0)
+
+plot(times, I)
+
+#time_to_drop = findfirst(x -> x == 0.4, times)
+
+#I = deleteat!(I, time_to_drop)
+#times = deleteat!(times, time_to_drop)
+
+#plot(times, I)
 
 function logsumexp(x)
     isempty(x) && return -Inf
@@ -34,19 +46,26 @@ function logsumexp(x)
 end
 
 # Simulation-Scheme Estimation
-function neg_log_lik_SSE(obs; Δt=0.1)
+function neg_log_lik_SSE(obs, obs_times)
     
     T, d = size(obs)
 
     function neg_log_lik(θ::Vector)
-        β, σ = θ
+        β, σ, τ = θ
+        τ_i = (τ/(365.25*10))
+        γ = 1/(τ_t + τ_i)
         p = [β, γ, μ, σ, N, 1.0] 
 
         l = 0.0
 
         @inbounds for i in 2:T
             X_prev = obs[i-1, :]
+            t_prev = obs_times[i-1, :]
+
             Y_curr = obs[i, :]
+            t_curr = obs_times[i, :]
+
+            Δt = (t_curr - t_prev)[1]
 
             try 
                 Σ = g(X_prev, p, 0.0) * g(X_prev, p, 0.0)' * Δt
@@ -65,35 +84,41 @@ function neg_log_lik_SSE(obs; Δt=0.1)
     return neg_log_lik
 end
 
-function neg_log_lik_SMLE(obs, Δt, M, S, noise_paths)
+function neg_log_lik_SMLE(obs, obs_times, M, S, noise_paths)
     T = size(obs, 1)
-    h = Δt / M # Tamaño de paso interno
-
+    
     if size(noise_paths) != (M - 1, S)
          error("Dimensiones de 'noise_paths' incorrectas. Se espera ($(M-1), $(S)).")
     end
 
-    scaled_noise = noise_paths .* sqrt(h)
+    scaled_noise = noise_paths
 
     function neg_log_lik(θ::Vector)
-    
-        # Parámetros fijos
-        p = [θ[1], γ, μ, θ[2], N, 1.0] 
-        
+        β, σ, τ = θ
+        τ_i = (τ/(365.25*10))
+        γ = 1/(τ_t + τ_i)
+        p = [β, γ, μ, σ, N, 1.0] 
+
         ℓ = 0.0
 
         @inbounds @simd for i in 2:T
             y_ti = obs[i-1, :]
+            ti = obs_times[i-1, :]
+
             y_ti_plus_1 = obs[i, :] 
+            ti_plus_1 = obs_times[i, :] 
+
+            Δt = (ti_plus_1 - ti)[1]
+            h = Δt / M # Tamaño de paso interno
 
             log_q_s_list = zeros(S) # Almacena log(phi)
 
-            Threads.@threads for s in 1:S
+            for s in 1:S
                 X_curr = copy(y_ti) # X^{(s)}_{0} <- y_{t_i}
                 
                 # 1. M-1 pasos de Euler-Maruyama (Simulación)
                 for k in 1:M-1
-                    dW = scaled_noise[k, s] 
+                    dW = scaled_noise[k, s] .* sqrt(h)
                     X_curr += f(X_curr, p, 0.0) .* h .+ g(X_curr, p, 0.0) .* dW
                 end
 
@@ -171,17 +196,17 @@ function logit(θ::Float64, a::Float64, b::Float64)::Float64
     return log(p)
 end
 
-#θ0 = [8.753e-9, 1.654537e-8]  # β, σ
-θ0 = [4.463e-07, 1.653283e-8]
-θ0 = [4.403e-06, 1.653261e-08]
-upper_limits = [1.0, 1.0]
-lower_limits = [0.0, 0.0] 
+
+θ0 = [6.599e-06, 5.228117e-08, 7]
+
+upper_limits = [1.0, 1.0, 28]
+lower_limits = [0.0, 0.0, 1] 
 K = length(θ0)
 optim_options = Optim.Options(g_tol = 1e-6, show_trace = false);
 z0 = [logit(θ0[k], lower_limits[k], upper_limits[k]) for k in 1:K]
 
 # estimación por SSE
-neg_log_lik_SSE_func = neg_log_lik_SSE(reshape(I, (length(I), 1)), Δt=0.1)
+neg_log_lik_SSE_func = neg_log_lik_SSE(reshape(I, (length(I), 1)), reshape(times, (length(times), 1)))
 sse_cost_func = z::Vector -> neg_log_lik_SSE_func(lower_limits .+ (upper_limits .- lower_limits) .* sigmoid.(z)) - get_jacobian_penalty(
     z, lower_limits, upper_limits
 )
@@ -193,13 +218,16 @@ nll_sse = Optim.minimum(result_sse) + get_jacobian_penalty(z_sse, lower_limits, 
 
 aic_sse = calculate_aic(nll_sse, K)
 
-sim = simulate_sis_sde(θ_sse[1], γ, μ, θ_sse[2], [I[1]*N], N, 1.0, saveat = 0.1, dt = 0.001, normalized = 0.0)
+# calcula la nueva tasa de recuperación 
+γ_ajusted(τ_days) =  1/(τ_t + (τ_days/(365.25*10)))
+
+sim = simulate_sis_sde(θ_sse[1], γ_ajusted(θ_sse[3]), μ, θ_sse[2], [I[1]*N], N, 1.0, saveat = 0.1, dt = 0.001, normalized = 0.0)
 plot(sim)
-plot!(collect(0:0.1:1.0), I.*N)
+plot!(times, I.*N)
 
 # estimación por SMLE
-M = [10, 100, 250, 1000, 5000, 10000]
-S = [50, 250, 1000, 2500]
+M = [5, 10]
+S = [500, 2500, 5000]
 J = 50  # Número de ejecuciones para análisis estadístico
 
 M_max = maximum(M)
@@ -209,9 +237,12 @@ const NOISE_PATHS_GLOBAL = randn(M_max - 1, S_max)
 
 noise_subset = view(NOISE_PATHS_GLOBAL, 1:(M_max - 1), 1:S_max) 
 
-total_m_s_combinations = length(M) * length(S)
+total_m_s_combinations = length(M) * length(S) 
 total_smle_tasks = J *total_m_s_combinations
 all_smle_results = Vector{Dict{String, Any}}(undef, total_smle_tasks)
+
+reshaped_I = reshape(I .+ 0.0, (length(I), 1))
+reshaped_t = reshape(times, (length(times), 1))
 
 @time Threads.@threads for l in 1:total_smle_tasks
 
@@ -225,11 +256,11 @@ all_smle_results = Vector{Dict{String, Any}}(undef, total_smle_tasks)
 
     noise_subset = view(NOISE_PATHS_GLOBAL, 1:(m - 1), 1:s) 
 
-    neg_log_lik_SMLE_func = neg_log_lik_SMLE(reshape(I .+ 0.0, (length(I), 1)), 0.1, m, s, noise_subset)
+    neg_log_lik_SMLE_func = neg_log_lik_SMLE(reshaped_I, reshaped_t, m, s, noise_subset)
     smle_cost_func = z::Vector -> neg_log_lik_SMLE_func(lower_limits .+ (upper_limits .- lower_limits) .* sigmoid.(z)) - 
         get_jacobian_penalty(z, lower_limits, upper_limits)
 
-    result_smle = optimize(smle_cost_func, z0, LBFGS(), optim_options, autodiff = :forward)
+    result_smle = optimize(smle_cost_func, z0, NelderMead(), optim_options, autodiff = :forward)
     z_smle = Optim.minimizer(result_smle)
     nll_smle = Optim.minimum(result_smle) + get_jacobian_penalty(z_smle, lower_limits, upper_limits)
     θ_smle = lower_limits .+ (upper_limits .- lower_limits) .* (1.0 ./ (1.0 .+ exp.(-z_smle)))
@@ -245,15 +276,12 @@ all_smle_results = Vector{Dict{String, Any}}(undef, total_smle_tasks)
         "S" => s,
         "β" => θ_smle[1],
         "σ" => θ_smle[2],
+        "τ_days" => θ_smle[3],
         "NLL" => nll_smle,
         "AIC" => calculate_aic(nll_smle, K)
     )
-
 end 
-# tardó 44 minutos
-
-# TARDÓ 8752 SEGUNDOS
-
+# 
 
 all_smle_results
 smle_df = DataFrame(all_smle_results)
@@ -267,24 +295,27 @@ smle_summary = combine(
     # Medias de los estimadores y métricas
     :β => mean => :beta,
     :σ => mean => :sigma,
+    :τ_days => mean => :tau,
     :NLL => mean => :NLL,
     :AIC => mean => :AIC,
     # Desviación estándar (Std)
     :β => std => :Std_beta,
     :σ => std => :Std_sigma,
+    :τ_days => std => :Std_tau,
     # NUEVO: Cálculo de la longitud del Intervalo de Confianza (95%)
     :β => (x -> quantile(x, 0.975) - quantile(x, 0.025)) => :CI_Length_beta,
     :σ => (x -> quantile(x, 0.975) - quantile(x, 0.025)) => :CI_Length_sigma,
+    :τ_days => (x -> quantile(x, 0.975) - quantile(x, 0.025)) => :CI_Length_tau,
     # Conteo (debe ser igual a J)
     nrow => :Count
 )
 
-filter(smle_df, smle_df[""])
+# filter(smle_df, smle_df[""])
 
 smle_summary[!, :method] = [@sprintf("SMLE(%d, %d)", row.S, row.M) for row in eachrow(smle_summary)]
 
 # Reordenar las columnas para el formato de salida deseado (con las medias primero)
-smle_summary = smle_summary[!, [:method, :beta, :sigma, :AIC, :NLL]]
+smle_summary = smle_summary[!, [:method, :beta, :sigma, :tau, :AIC, :NLL]]
 
 
 z_sse = Optim.minimizer(result_sse)
@@ -298,6 +329,7 @@ sse_summary = DataFrame(
     method = "SSE",
     beta = θ_sse[1],
     sigma = θ_sse[2],
+    tau = θ_sse[3],
     NLL = nll_sse,
     AIC = aic_sse,
 )
@@ -326,7 +358,7 @@ S_values = unique([extract_MS(row.method)[1] for row in eachrow(final_summary) i
 minS, maxS = minimum(S_values), maximum(S_values)
 
 # Asignar markers por M
-marker_list = [:square, :diamond, :utriangle, :cross]
+marker_list = [:square, :diamond, :utriangle, :cross, :diamond, :utriangle, :cross]
 marker_map = Dict(M => marker_list[i] for (i, M) in enumerate(sort(M_values)))
 
 # Gradiente azul para S
@@ -335,11 +367,13 @@ function color_from_S(S)
     return RGB((1-α)*0.7, (1-α)*0.85, (1-α)*1.0 + α*0.4) # azul claro→oscuro
 end
 
+times
+
 function plot_comparison_with_zoom(final_summary::DataFrame)
     
     # 1. GENERAR EL GRÁFICO PRINCIPAL (t=0 a t=10)
     
-    p_main = plot(time_points, I .* N, label="Datos observados", 
+    p_main = plot(times, I .* N, label="Datos observados", 
                   lw=2, marker=:circle, color=:orange,
                   title="Ajuste de Estimadores y Convergencia de Modelos",
                   xlabel="Tiempo",
@@ -350,6 +384,8 @@ function plot_comparison_with_zoom(final_summary::DataFrame)
     
     M_plotted_main = Set{Int}() 
 
+    time_points = collect(0.0:0.1:1.0) # t=0 a t=10, 11 puntos
+
     # --- LOOP PRINCIPAL (Genera todas las trayectorias para el main plot) ---
     for row in eachrow(final_summary)
 
@@ -359,12 +395,11 @@ function plot_comparison_with_zoom(final_summary::DataFrame)
 
         # REEMPLAZO DE LA LÓGICA DE SIMULACIÓN DIRECTA (nSims=100)
         nSims = 100
-        time_points = collect(0.0:0.1:1.0) # t=0 a t=10, 11 puntos
         I_paths = zeros(length(time_points), nSims) # (Tiempo x Simulación)
         
         for t_idx in 1:nSims
             # NOTA: Se asume que simulate_sis_sde retorna una estructura sol
-            sol = simulate_sis_sde(row.beta, γ, μ, row.sigma,
+            sol = simulate_sis_sde(row.beta, γ_ajusted(row.tau), μ, row.sigma,
                                    [I[1]*N], N, 1.0,
                                    saveat=0.1, dt=0.001, normalized=0.0)
             # Almacenamos el vector de la solución en una columna
@@ -402,7 +437,7 @@ function plot_comparison_with_zoom(final_summary::DataFrame)
 
     # 2. CREAR EL GRÁFICO DE INSERCIÓN (ZOOM: t=5 a t=9)
     
-    zoom_indices = 6:11
+    zoom_indices = 6:10
     zoom_time = time_points[zoom_indices]
     
     p_zoom = plot(size=(400, 400), margin=10 * Plots.mm) 
@@ -425,7 +460,7 @@ function plot_comparison_with_zoom(final_summary::DataFrame)
         nSims = 100
         I_paths = zeros(length(time_points), nSims)
         for t_idx in 1:nSims
-            sol = simulate_sis_sde(row.beta, γ, μ, row.sigma,
+            sol = simulate_sis_sde(row.beta, γ_ajusted(row.tau), μ, row.sigma,
                                 [I[1]*N], N, 1.0,
                                 saveat=0.1, dt=0.001, normalized=0.0)
             I_paths[:, t_idx] = first.(sol.u)
@@ -480,7 +515,7 @@ end
     
 plot_comparison_with_zoom(final_summary)
 
-simulate_sis_sde(θ0[1], γ, μ, θ0[2], [I[1]*N], N, 10, saveat = 0.1, dt = 0.001, normalized = 0.0).u
+simulate_sis_sde(θ0[1], θ0[3], μ, θ0[2], [I[1]*N], N, 10, saveat = 0.1, dt = 0.001, normalized = 0.0).u
 
 I_paths = zeros(nSims, length(time_points))
 I_paths[1, :]
@@ -499,7 +534,7 @@ summary_df = combine(
 M_values = sort(unique(summary_df.M))
     
 # Asignación de marcadores y colores (simples)
-marker_list = [:circle, :square, :diamond, :utriangle]
+marker_list = [:square, :diamond, :utriangle, :cross, :diamond, :utriangle, :cross]
 marker_map = Dict(M => marker_list[i] for (i, M) in enumerate(M_values))
     
 # Inicializar el gráfico
@@ -529,7 +564,7 @@ end
 function plot_convergence_precision(summary_df::DataFrame, param::Symbol, metric::Symbol)
     
     M_values = sort(unique(summary_df.M))
-    marker_list = [:circle, :square, :diamond, :utriangle]
+    marker_list = [:square, :diamond, :utriangle, :cross, :diamond, :utriangle, :cross]
     marker_map = Dict(M => marker_list[i] for (i, M) in enumerate(M_values))
     
     y_label = metric == :Std_beta ? "Desviación Estándar de β (Std β)" : 

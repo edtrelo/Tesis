@@ -1,6 +1,83 @@
-\section{Breve introducción a la epidemiología}
+\section{Breve introducción a la modelación matemática en epidemiología}
 
-El propósito de esta sección es mencionar brevemente algunos conceptos relevantes en epidemiología
-que forman parte de la base con la que se construyen los modelos epidemiológicos presentados en el 
-resto del capítulo. Una discusión más extensa sobre estos conceptos puede encontrarse en 
-\textcite{martchevaIntroductionMathematicalEpidemiology2015}.
+La modelación matemática de enfermedades infecciosas está sustentada en algunos conceptos clave
+de medicina clínica y epidemiología. El propósito de esta sección es dar una breve introducción 
+a tales conceptos desde una perspectiva ajena al área médica. Las referencias consultadas para dar
+estructura a esta sección son, en su mayoría, parte del área de epidemiología matemática 
+\cite{martchevaIntroductionMathematicalEpidemiology2015}. 
+
+\subsection{Enfermedades infecciosas}
+
+Una enfermedad infecciosa es una enfermedad resultado de la presencia de un agente 
+patógeno. Tal agente, de naturaleza microbiana, puede ser una bacteria, un virus, un hongo,
+un parásito o alguna proteína tóxica. 
+
+En el estudio de enfermedades infecciosas existen un conjunto de conceptos que deben
+tomarse en cuenta para construir modelos matemáticos correctos. Una persona \textit{infectada}
+es aquella que porta al patógeno. Una persona \textit{susceptible} es una persona con las 
+características fisiológicas necesarias para que el patógeno pueda hospedarse. El tiempo que 
+tarda la enfermedad en mostrar síntomas se conoce como periodo de \textit{incubación}. El 
+tiempo en que un individuo se vuelve \textit{infeccioso} es el periodo de \textit{latencia}. Es 
+decir, no todos los infectados son infecciosos. Si una enfermedad tiene un periodo de latencia 
+menor al periodo de incubación, un individuo puede transmitir la infección antes de presentar síntomas, 
+lo que es conocido como transmisión presintomática. Por ejemplo, enfermedades como el VIH tienen transmisión presintomática. 
+Los patógenos se mueven de una persona infecciosa a una persona
+susceptible a través  de un \textit{contacto}. La manifestación física de tal contacto
+depende completamente de la enfermedad. Por ejemplo, las enfermedades de transmisión sexual
+necesitan de una interacción sexual entre una persona portadora y una persona susceptible, mientras 
+que en enfermedades respiratorias, como la influenza, el contagio puede darse por tocar una 
+superficie contaminada o respirar partículas que arroja un infeccioso al toser o estornudar 
+\cite{killingleyRoutesInfluenzaTransmission2013a}. Una persona susceptible que tuvo un 
+contacto con una persona infecciosa, donde esta última le transmitió el patógeno, es ahora una 
+persona \textit{expuesta}. Los individuos expuestos portan la enfermedad, pero no son infecciosos.
+También existen enfermedades donde una porción de individuos infecciosos nunca desarrollan síntomas
+característicos de la enfermedad. Se dice entonces que la enfermedad tiene \textit{transmisión asintomática}. 
+Un claro ejemplo es el COVID-19. El periodo de \textit{comunicabilidad} es el tiempo durante el cual
+un individuo es infeccioso, mientras que el periodo de \textit{recuperación} es el tiempo que los 
+síntomas se hacen presentes. Finalmente, ciertas enfermedades confieren \textit{inmunidad permanente} para 
+posteriores infecciones, es decir, una persona recuperada no puede volver a contagiarse nunca. Otro 
+conjunto de enfermedades confire solo \textit{inmunidad temporal}, es decir, una persona recuperada
+podrá infectarse de nuevo tras un periodo de tiempo. 
+
+% faltan tasa de transmisión y número de reproducción
+
+\subsection{Modelos compartamentales}
+
+Los modelos compartamentales son una herramienta básica y más que útil para entender la dinámica de propagación
+de las enfermedades infecciosas. Los epidemiólogos utilizan modelos compartamentales para dar sustento teórico 
+a decisiones en materia de salud pública.
+\textcite{kemarckContributionMathematicalTheory1927} introdujeron el modelo compartamental SIR, que marcó un hito 
+en el estudio de enfermedades infecciosas. En su modelo, se divide a una población en tres compartimientos: 
+los susceptibles, los infectados y los recuperados. Para cualquier instante en el tiempo, una persona pertenece 
+a uno y solo uno de los compartimientos. En el modelo SIR, el periodo de incubación y latencia son cero, es decir, 
+inmediatamente después de un contacto con un infectado, un susceptible se vuelve portador y además ya tiene la capacidad de 
+transmitir la infección a otros susceptibles. En este modelo el periodo de recuperación 
+y comunicabilidad son iguales y, además, supone que la infección confiere una inmunidad permanente. 
+Por último, se considera una población cerrada, es decir, el número de personas dentro de la es una constante $N$
+durante el tiempo de análisis. El modelo SIR consiste en un sistema de ecuaciones diferenciales ordinarias acopladas, definidas por 
+\begin{equation}\label{eq:modelo_SIR}
+    \begin{aligned}
+        \frac{dS}{dt} &= -\beta S I, \\
+        \frac{dI}{dt} &= \beta S I - \gamma I, \\
+        \frac{dR}{dt} &= \gamma I,
+    \end{aligned}
+\end{equation}
+con condiciones iniciales $S(0)=S_0,\ I(0)=I_0,\ R(0)=N-(S_0+I_0).$ En la ecuación (\ref{eq:modelo_SIR}), $S=S(t), I=I(t)$ y $R=R(t)$ 
+representan el número de susceptible, infectados y recuperados, respectivamente, al tiempo $t\geq 0$. Mientras tanto que 
+$\beta$ es la tasa de infección y $\gamma$ es la tasa de recuperación.
+
+\subsection{Modelación de enfermedades infecciosas con modelos compartamentales
+en ecuaciones diferenciales estocásticas}
+
+Los modelos compartamentales basados en sistemas de ecuaciones diferenciales 
+ordinarias ignoran la naturaleza estocástica de la dinámica social dentro de 
+una población que ha sido expuesta a una enfermedad. Para capturar tal escencia 
+aleatoria, se han desarrollado modelos epidemiológicos a partir de estos modelos compartamentales 
+deterministas en los que se puede utilizar toda la armería de técnicas de la inferencia 
+estadística.
+
+La dinámica de propagación de la influenza ha sido modelada estocásticamente desde 
+distintas perspectivas. Un gran número de trabajos consisten en 
+contruir modelos compartamentales a partir de una perturbación en la tasa de infección, 
+inferir un conjunto de parámetros desconocidos --- entre ellos la tasa de infección ---
+y después proponer medidas de contención de la enfermedad estudiada (véase \cite{aliStochasticModelingInfluenza2024}). 

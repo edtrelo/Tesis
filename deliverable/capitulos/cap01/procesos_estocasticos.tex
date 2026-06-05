@@ -69,3 +69,26 @@ Luego, para cada $i=1,...,d$, $W_t^i-W_s^i\sim N(0, t-s)$. Por la
 independencia dos a dos se tiene que $W_t-W_s \sim N_d(0,\ (t-s)I_d)$.
 \end{proof}
 
+Distintas transformaciones de un movimiento Browniano estándar también son movimientos 
+Brownianos estándar. Por ejemplo, si $W=\{W_t\}_{t\geq 0}$ es un movimiento Browniano estándar 
+unidimensional, entonces una reflexión ($\{-W_t\}_{t\geq 0}$), una traslación ($\{W_{t+s}-W_s\}_{t\geq 0}$, 
+$s\geq 0$) o un rescalamiento ($\{aW_{t/a^2}\}_{t\geq 0}$, $a>0$) de $W$ son
+movimientos Browniano estándar \cite{dobrowIntroductionStochasticProcesses2016}. El proceso inverso de un 
+movimiento Browniano estándar $W$ se define como
+\begin{equation*}
+    \tilde{W}_t = \begin{cases}
+        0, & t=0\\
+        tW_{\frac{1}{t}}, & t>0
+    \end{cases}
+\end{equation*}
+y también es un movimiento Browniano estándar. La demostración de \textcite{Mörters_Peres_2010} 
+de este resultado tiene de Corolario la Ley de los Grandes Números para el movimiento Browniano, 
+enunciado a continuación.
+
+\begin{proposition}[Ley de los Grandes Números]\label{prop:LGN_Browniano}
+    Sea $W$ un movimiento Browniano estándar unidimensional. Entonces
+    \begin{equation*}
+        \lim\limits_{t\to\infty}\frac{W_t}{t} \xrightarrow{a.s.} 0.
+    \end{equation*}
+\end{proposition}
+

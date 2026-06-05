@@ -214,3 +214,37 @@ simulaciones Monte Carlo, EDE que define al proceso $X$
 \State \textbf{Optimizar:} $\hat{\theta}_{N,M,S} \gets \underset{\theta}{\arg\max} \ \ell_{N,M,S}(\theta)$
 \end{algorithmic}
 \end{algorithm}
+
+\subsubsection{Verosimilitud simulada: revisitada}
+
+\textcite{durhamNumericalTechniquesMaximum2002} abordan la ineficacia computacional del método de Verosimilitud Simulada, y proponen
+mejoras en la aproximación a las densidades de transición que construye el algoritmo y la velocidad de 
+la convergencia de la integración de Monte Carlo. A continuación se presentan un subconjunto de mejoras propuestas por 
+\cite{durhamNumericalTechniquesMaximum2002} que se han seleccionado para construir una versión mejorada del algoritmo 
+\ref{alg:SimulatedLikelihoodCalculation}.
+
+En primer instancia, \textcite{durhamNumericalTechniquesMaximum2002} observaron que transformar la ecuación diferencial estocástica de forma 
+que la función de difusión sea constante, es decir, usando la transformación de Lamperti, ayuda a mejorar tanto la precisión 
+de la aproximación de las densidades de transición como el desempeño del muestreo por importancia usado en la integración de Monte
+Carlo. La razón de esta mejora, conjeturan, es que el proceso se acerca más a uno Normal.
+
+En el método original, la integración de Monte Carlo toma muestras de regiones donde el integrando tiene muy poca masa, pues 
+propaga trayectorias basándose únicamente en la condición inicial generando que las muestras queden lejos de la siguiente
+observación, induciendo una alta varianza.Para solucionar este problema, 
+\textcite{durhamNumericalTechniquesMaximum2002} proponen utilizar muestreo por importancia, simulando trayectorias de un 
+\textit{puente Browniano}, el cual condiciona a las trayectorias a terminar exactamente en la observación futura. Suponiendo, además,
+que se ha de trabajar bajo la transformación de Lamperti, la dinámica de este puente Browniano se rige por
+\begin{equation}
+    d\tilde{u}_\tau = \frac{y_{t+1} - \tilde{u}_\tau}{(t + \Delta) - \tau} d\tau + dW_\tau, \quad \tau \in [t, t+\Delta]
+\end{equation}
+donde el término de deriva actúa como una fuerza de atracción hacia la observación futura $y_{t+1}$. Dado que se simula bajo una medida de probabilidad artificial, 
+\textcite{durhamNumericalTechniquesMaximum2002} derivan pesos de corrección a través del teorema de Girsanov.
+%, resultando
+% en una aproximación 
+% \begin{equation}
+%     \hat{q}_{M,S}(y_{t+1},t+1,y_{t},t|\theta) = \frac{1}{S}\sum^S_{s=1}\phi(y_{t+1}; y_{t})
+% \end{equation}
+
+Finalmente, para controlar la rugosidad de la superficie de verosimilitud y facilitar la convergencia 
+del optimizador numérico, \textcite{durhamNumericalTechniquesMaximum2002} sugieren estandarizar $(W_1,...,W_{M-1})$
+de modo que tengan varianza igual a uno.
